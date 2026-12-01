@@ -14,7 +14,7 @@ import 'e2e_helpers.dart';
 void main() {
   test('semantics draws the tree at the size of the shot, and its diff '
       'shows a change the pixels do not', () async {
-    final root = await exampleCopy();
+    final root = await exampleCopy('semantics');
     const previews = 'lib/preview/button_preview.dart';
     Future<String> run(String command, [List<String> args = const []]) async {
       final result = await shutter(root, [command, previews, ...args]);

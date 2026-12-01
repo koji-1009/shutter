@@ -14,10 +14,10 @@ import '../helpers.dart';
 import 'e2e_helpers.dart';
 
 void main() {
-  final shared = sharedExample();
+  final shared = sharedExample('shell');
 
   test('the init shell compiles; size and brightness apply', () async {
-    final root = await exampleCopy();
+    final root = await exampleCopy('shell_init');
     Directory(p.join(root, 'lib', 'preview')).deleteSync(recursive: true);
     final init = await shutter(root, ['init']);
     expect(init.exitCode, 0);
@@ -87,8 +87,8 @@ Widget tall() => const ColoredBox(
   });
 
   test('a shell without Material gets none from shutter', () async {
-    final root = await exampleCopy();
-    writeFiles(root, {
+    final root = await shared();
+    changeFiles(root, {
       'lib/preview/shell.dart': '''
 import 'package:flutter/widgets.dart';
 
@@ -98,6 +98,8 @@ Widget shell(Widget child) => WidgetsApp(
   builder: (context, _) => child,
 );
 ''',
+    });
+    writeFiles(root, {
       'lib/preview/plain_preview.dart': '''
 import 'package:material_ui/material_ui.dart' show ListTile;
 import 'package:flutter/widget_previews.dart';
@@ -304,8 +306,8 @@ Widget shown() => Builder(
   );
 
   test('a project on material_ui gets a material_ui default shell', () async {
-    final root = await exampleCopy();
-    File(p.join(root, 'lib', 'preview', 'shell.dart')).deleteSync();
+    final root = await shared();
+    changeFiles(root, {'lib/preview/shell.dart': null});
     final result = await shutter(root, [
       'shot',
       '--widget',

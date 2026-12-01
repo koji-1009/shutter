@@ -9,10 +9,32 @@ import 'package:yaml/yaml.dart';
 
 import '../helpers.dart';
 
-/// Copies `example/` (sources only) into a temporary project, [into]
-/// when given, and resolves its dependencies.
-Future<String> exampleCopy({String? into}) async {
-  final root = into ?? tempDir();
+/// Copies `example/` (sources only) into `.dart_tool/shutter_e2e/<name>/`
+/// and resolves its dependencies; [name] is the copy's alone, among every
+/// test file's.
+///
+/// The copy outlives the run, and the next copy of the same name keeps its
+/// `build/` and `.dart_tool/`: `flutter test` compiles only what changed
+/// since instead of all of Flutter, and google_fonts files are not
+/// downloaded again. Every other file, and shutter's runs, go.
+Future<String> exampleCopy(String name) async {
+  final dir = Directory(p.join('.dart_tool', 'shutter_e2e', name))
+    ..createSync(recursive: true);
+  for (final entity in dir.listSync()) {
+    if (const {'build', '.dart_tool'}.contains(p.basename(entity.path))) {
+      continue;
+    }
+    entity.deleteSync(recursive: true);
+  }
+  final root = dir.resolveSymbolicLinksSync();
+  final shutterDir = Directory(p.join(root, '.dart_tool', 'shutter'));
+  if (shutterDir.existsSync()) {
+    for (final entity in shutterDir.listSync()) {
+      if (p.basename(entity.path) != 'fonts') {
+        entity.deleteSync(recursive: true);
+      }
+    }
+  }
   for (final entity in Directory('example').listSync(recursive: true)) {
     final rel = p.relative(entity.path, from: 'example');
     if (entity is! File ||
@@ -32,21 +54,37 @@ Future<String> exampleCopy({String? into}) async {
   return root;
 }
 
-/// Declares, in `main`, a copy of `example/` for the tests of the file
-/// that only add files to it, each under names of its own; a test that
-/// changes what is there takes an [exampleCopy] of its own. The copy, its
-/// compiled tests, and the analysis of its previews then carry over from
-/// test to test. The returned function makes the copy when a test first
-/// asks for it; it is deleted after the file's last test.
-Future<String> Function() sharedExample() {
-  Directory? dir;
+/// A copy of `example/`, the [exampleCopy] named [name], for the tests of
+/// one file: each adds files under names of its own, and a test that
+/// changes what is there puts it back with [changeFiles]. The analysis of
+/// its previews then carries over from test to test. The returned function
+/// makes the copy when a test first asks for it.
+Future<String> Function() sharedExample(String name) {
   Future<String>? copy;
-  tearDownAll(() => dir?.deleteSync(recursive: true));
-  return () => copy ??= exampleCopy(
-    into: (dir = Directory.systemTemp.createTempSync(
-      'shutter_test_',
-    )).resolveSymbolicLinksSync(),
-  );
+  return () => copy ??= exampleCopy(name);
+}
+
+/// Writes [files] (relative path → content, null to delete the file) under
+/// [root], and puts back what each path held when the test ends.
+void changeFiles(String root, Map<String, String?> files) {
+  for (final MapEntry(key: path, value: content) in files.entries) {
+    final file = File(p.join(root, path));
+    final before = file.existsSync() ? file.readAsBytesSync() : null;
+    addTearDown(() {
+      if (before != null) {
+        file.writeAsBytesSync(before);
+      } else if (file.existsSync()) {
+        file.deleteSync();
+      }
+    });
+    if (content == null) {
+      file.deleteSync();
+    } else {
+      file
+        ..createSync(recursive: true)
+        ..writeAsStringSync(content);
+    }
+  }
 }
 
 final String flutter = FlutterSdk.require(environment: Platform.environment)

@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:shutter/src/cli/context.dart';
 import 'package:shutter/src/engine/flutter_test_engine.dart';
 import 'package:shutter/src/run/manifest.dart';
@@ -12,7 +13,7 @@ import '../helpers.dart';
 import 'e2e_helpers.dart';
 
 void main() {
-  final shared = sharedExample();
+  final shared = sharedExample('errors');
 
   test('a file that does not compile makes every shot an error', () async {
     final root = await shared();
@@ -43,8 +44,12 @@ Widget broken() => const DoesNotExist();
   test(
     'google_fonts that cannot be downloaded make the shot an error',
     () async {
-      // Its own copy: no google_fonts file in its cache.
-      final root = await exampleCopy();
+      final root = await shared();
+      // No google_fonts file in the cache.
+      final cache = Directory(
+        p.join(root, '.dart_tool', 'shutter', 'fonts', 'google_fonts'),
+      );
+      if (cache.existsSync()) cache.deleteSync(recursive: true);
       final result = await runCli(
         ['shot', 'lib/preview/google_fonts_preview.dart'],
         ShutterContext(
@@ -91,9 +96,8 @@ Widget crash() => exit(3);
   });
 
   test('a shell that drops its child paints nothing', () async {
-    // Its own copy: it replaces the shell.
-    final root = await exampleCopy();
-    writeFiles(root, {
+    final root = await shared();
+    changeFiles(root, {
       'lib/preview/shell.dart': '''
 import 'package:flutter/widgets.dart';
 

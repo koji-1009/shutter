@@ -8,7 +8,7 @@ import '../helpers.dart';
 import 'e2e_helpers.dart';
 
 void main() {
-  final shared = sharedExample();
+  final shared = sharedExample('annotations');
 
   test('a MultiPreview whose previews throw is an error shot', () async {
     final root = await shared();

@@ -14,7 +14,7 @@ import 'e2e_helpers.dart';
 void main() {
   test('--widget shoots one widget without touching lib/; a broken one '
       'is an error shot', () async {
-    final root = await exampleCopy();
+    final root = await exampleCopy('widget');
     List<String> libFiles() => [
       for (final f in Directory(p.join(root, 'lib')).listSync(recursive: true))
         p.relative(f.path, from: root),

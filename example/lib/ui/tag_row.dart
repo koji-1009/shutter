@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A row of tags that does not wrap — overflows when the tags are long.
 class TagRow extends StatelessWidget {

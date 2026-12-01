@@ -27,7 +27,7 @@ const examplePreviews = [
 
 void main() {
   test('shot → edit → shot → diff on the example app', () async {
-    final root = await exampleCopy();
+    final root = await exampleCopy('workflow');
 
     final before = await shutter(root, ['shot', ...examplePreviews]);
     expect(before.exitCode, 2, reason: before.stdout + before.stderr);

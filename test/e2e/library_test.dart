@@ -12,7 +12,7 @@ import 'e2e_helpers.dart';
 void main() {
   test('shot from Dart: the run, its shots, and progress as each shot '
       'renders', () async {
-    final root = await exampleCopy();
+    final root = await exampleCopy('library');
     final events = <ShotProgress>[];
     final run = await shot(
       root,

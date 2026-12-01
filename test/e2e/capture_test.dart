@@ -32,7 +32,7 @@ Widget menu() => Align(
 ''';
 
 void main() {
-  final shared = sharedExample();
+  final shared = sharedExample('capture');
 
   test(
     '--capture screen draws the viewport at the scale of the preview',

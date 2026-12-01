@@ -17,7 +17,7 @@ Conventions for AI coding agents (Claude Code, Cursor, Codex, etc.) and human co
 * `lib/src/run/` — run ids, `manifest.json` model, run lookup.
 * `lib/src/diff/` — pixel comparison and classification. Pure Dart (`package:image`).
 * `lib/src/reporters/` — the YAML output of `shot` and `diff`.
-* `example/` — Flutter app with previews; the e2e tests copy it to a temp directory and shoot it.
+* `example/` — Flutter app with previews; the e2e tests copy it under `.dart_tool/shutter_e2e/` and shoot it. Each copy keeps its `build/` and `.dart_tool/` from one run to the next, so `flutter test` compiles only what changed; delete the directory to start cold.
 * `skills/shutter-*/SKILL.md` — agent skills shipped with the package ([package skills](https://dart.dev/tools/pub/package-skills)). They say when to use shutter and defer to `shutter agent`; keep the playbook in `doc/agent.md`, not here. `test/skills_test.dart` checks names and frontmatter.
 * `test/` mirrors `lib/src/`; `test/e2e/` is tagged `e2e` and needs a Flutter SDK.
 

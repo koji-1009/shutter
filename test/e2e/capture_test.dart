@@ -14,7 +14,7 @@ import 'e2e_helpers.dart';
 
 /// A dropdown whose menu opens below its 60-high preview.
 const menuPreview = '''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 @Preview(name: 'State / menu', size: Size(200, 60))
@@ -112,7 +112,7 @@ Widget box() => const ColoredBox(color: Color(0xFF0000FF));
     final root = await shared();
     writeFiles(root, {
       'lib/preview/keyboard_preview.dart': '''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 const _bar = ColoredBox(

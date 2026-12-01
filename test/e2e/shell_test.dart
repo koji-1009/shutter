@@ -23,7 +23,7 @@ void main() {
     expect(init.exitCode, 0);
     writeFiles(root, {
       'lib/preview/templated_preview.dart': '''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 import '../ui/button.dart';
@@ -99,7 +99,7 @@ Widget shell(Widget child) => WidgetsApp(
 );
 ''',
       'lib/preview/plain_preview.dart': '''
-import 'package:flutter/material.dart' show ListTile;
+import 'package:material_ui/material_ui.dart' show ListTile;
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter/widgets.dart';
 
@@ -138,7 +138,7 @@ Widget shell(Widget child) => WidgetsApp(
 );
 ''',
         'lib/preview/tile_preview.dart': '''
-import 'package:flutter/material.dart' show ListTile;
+import 'package:material_ui/material_ui.dart' show ListTile;
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter/widgets.dart';
 
@@ -169,7 +169,7 @@ Widget tile() => const ListTile(title: Text('x'));
       // fonts only.
       writeFiles(root, {
         'lib/preview/dialog_preview.dart': '''
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 Widget emojiDialog() => const CupertinoAlertDialog(title: Text('🍎🍊🍋'));
@@ -212,7 +212,7 @@ Widget builtInLayout() => TweenAnimationBuilder<double>(
 );
 ''',
         'lib/preview/show_preview.dart': '''
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 import 'dialog_preview.dart';
@@ -306,12 +306,6 @@ Widget shown() => Builder(
   test('a project on material_ui gets a material_ui default shell', () async {
     final root = await exampleCopy();
     File(p.join(root, 'lib', 'preview', 'shell.dart')).deleteSync();
-    final add = await Process.run(flutter, [
-      'pub',
-      'add',
-      'material_ui',
-    ], workingDirectory: root);
-    expect(add.exitCode, 0, reason: '${add.stdout}${add.stderr}');
     final result = await shutter(root, [
       'shot',
       '--widget',

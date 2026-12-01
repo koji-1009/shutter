@@ -28,7 +28,7 @@ void main() {
       'screen, and the semantics tree', () async {
     final root = await shared();
     File(p.join(root, 'lib/preview/ratio_preview.dart')).writeAsStringSync('''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 @Preview(name: 'Ratio', size: Size(20, 10))
@@ -134,7 +134,7 @@ Widget odd() => const ColoredBox(color: Color(0xFF00FF00));
     final root = await shared();
     File(p.join(root, 'lib/preview/safe_area_preview.dart'))
         .writeAsStringSync('''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 @Preview(name: 'SafeArea', size: Size(20, 40))
@@ -215,7 +215,7 @@ Widget viewPadding() => Builder(
     final root = await shared();
     File(p.join(root, 'lib/preview/appearance_preview.dart'))
         .writeAsStringSync('''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 Widget _box(bool on) => ColoredBox(

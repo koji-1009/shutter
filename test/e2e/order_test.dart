@@ -14,7 +14,7 @@ void main() {
         shootIn(root, args);
     writeFiles(root, {
       'lib/preview/tile_state_preview.dart': '''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 @Preview(name: 'State / tile', size: Size(240, 200))

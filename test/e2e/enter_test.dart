@@ -16,7 +16,7 @@ void main() {
         shootIn(root, args);
     writeFiles(root, {
       'lib/preview/form_preview.dart': '''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 @Preview(name: 'Form', size: Size(240, 160))

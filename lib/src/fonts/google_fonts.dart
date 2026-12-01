@@ -73,7 +73,8 @@ final _method = RegExp(r'static TextStyle (\w+)\(');
 final _familyLiteral = RegExp(r"fontFamily:\s*'([^']+)'");
 final _variant = RegExp(
   r'GoogleFontsVariant\(\s*fontWeight:\s*FontWeight\.w(\d+),\s*'
-  r'fontStyle:\s*FontStyle\.(normal|italic),?\s*\):\s*GoogleFontsFile\(\s*'
+  r'fontStyle:\s*FontStyle\.(normal|italic),?\s*\):\s*(?:const\s+)?'
+  r'GoogleFontsFile\(\s*'
   r"'([0-9a-f]{64})',\s*(\d+),?\s*\)",
 );
 

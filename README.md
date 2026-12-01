@@ -64,7 +64,7 @@ For a widget without one, write a preview file; the convention is the preview di
 
 ```dart
 // lib/preview/notification_tile_preview.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 import '../widgets/notification_tile.dart';

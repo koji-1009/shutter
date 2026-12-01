@@ -16,7 +16,7 @@ void main() {
     writeFiles(root, {
       'lib/preview/route_preview.dart': routePreview,
       'lib/preview/unreachable_preview.dart': '''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 @Preview(name: 'Ignored', size: Size(200, 80))

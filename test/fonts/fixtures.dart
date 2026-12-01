@@ -9,7 +9,8 @@ import '../helpers.dart';
 
 /// A fake google_fonts package root whose descriptors list [fonts]
 /// (family → bytes, all w400 normal) plus a bold italic entry and a
-/// `*TextTheme` method without `fontFamily`.
+/// `*TextTheme` method without `fontFamily`. The w400 file is written as
+/// google_fonts 8 writes it, the bold italic one as 9 does (`const`).
 String googleFontsPackage(Map<String, List<int>> fonts) {
   final root = tempDir();
   final methods = StringBuffer();
@@ -27,7 +28,7 @@ String googleFontsPackage(Map<String, List<int>> fonts) {
       const GoogleFontsVariant(
         fontWeight: FontWeight.w700,
         fontStyle: FontStyle.italic,
-      ): GoogleFontsFile(
+      ): const GoogleFontsFile(
         '${'0' * 64}',
         1,
       ),

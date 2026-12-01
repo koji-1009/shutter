@@ -80,7 +80,7 @@ int notAWidget() => 1;
     final root = await shared();
     writeFiles(root, {
       'lib/preview/shadow_preview.dart': '''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 /// Shadows Material's Badge, as the library is allowed to.

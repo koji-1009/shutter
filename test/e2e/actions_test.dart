@@ -16,7 +16,7 @@ void main() {
         shootIn(root, args);
     writeFiles(root, {
       'lib/preview/button_state_preview.dart': '''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 @Preview(name: 'State / button', size: Size(200, 80))

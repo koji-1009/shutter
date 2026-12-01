@@ -19,7 +19,7 @@ void main() {
     writeFiles(root, {
       'lib/preview/platform_preview.dart': '''
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 const _ios = Color(0xFF0000FF);

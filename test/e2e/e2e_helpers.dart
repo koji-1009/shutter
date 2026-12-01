@@ -73,7 +73,7 @@ Future<(String, Map<String, Shot>)> shootIn(
 
 /// A button that pushes a page.
 const routePreview = '''
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widget_previews.dart';
 
 @Preview(name: 'Route', size: Size(200, 100))

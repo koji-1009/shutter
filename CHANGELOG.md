@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+
+* google_fonts 9 writes each font file as `const GoogleFontsFile(...)`, which shutter did not read, so every shot using google_fonts failed as unknown to the google_fonts package; both forms are read now.
+* The README's quick start preview imports `package:material_ui/material_ui.dart` instead of `package:flutter/material.dart`.
+
 ## 1.4.1
 
 * `pubspec.yaml` declares Linux, macOS, and Windows as the platforms shutter runs on, so pub.dev no longer lists Android and iOS.

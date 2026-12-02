@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.3
+
+* A text span whose style names no font family, such as `TextSpan(style: TextStyle(fontSize: 28))` inside text in a google_fonts font, was given the host fallback fonts as its own families, which replaced its parent's: it was drawn in the test font's boxes or a host font. Such a span now keeps its parent's font, as on a device.
+
 ## 1.4.2
 
 * google_fonts 9 writes each font file as `const GoogleFontsFile(...)`, which shutter did not read, so every shot using google_fonts failed as unknown to the google_fonts package; both forms are read now.

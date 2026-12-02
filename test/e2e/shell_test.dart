@@ -264,6 +264,37 @@ Widget shown() => Builder(
     },
   );
 
+  test('a span whose style names no families keeps its parent\'s', () async {
+    final root = await shared();
+    // The engine lays a span out with its parent's families unless its own
+    // style names some. Both draw the letters in Lobster: given families of
+    // its own, the child would draw them in the test font's boxes.
+    writeFiles(root, {
+      'lib/preview/span_preview.dart': '''
+import 'package:flutter/widget_previews.dart';
+import 'package:flutter/widgets.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+@Preview(name: 'Own style', size: Size(200, 40))
+Widget ownStyle() => Text.rich(
+  const TextSpan(text: 'Abc', style: TextStyle(fontSize: 28)),
+  style: GoogleFonts.lobster(fontSize: 28),
+);
+
+@Preview(name: 'Parent style', size: Size(200, 40))
+Widget parentStyle() => Text.rich(
+  const TextSpan(text: 'Abc'),
+  style: GoogleFonts.lobster(fontSize: 28),
+);
+''',
+    });
+    final (run, shots) = await shootIn(root, ['lib/preview/span_preview.dart']);
+    Digest png(String name) =>
+        sha256.convert(File(p.join(run, shots[name]!.png!)).readAsBytesSync());
+    expect(shots['Own style']!.status, ShotStatus.ok);
+    expect(png('Own style'), png('Parent style'));
+  });
+
   test(
     'scripts beyond CJK fall back to host fonts',
     () async {

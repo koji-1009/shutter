@@ -1203,18 +1203,25 @@ final class _FallbackPipelineOwner extends PipelineOwner {
 }
 
 /// [span] with the fallback families appended to the styles that set
-/// them; a span without a style takes its parent's, or, at the [root],
-/// gets one with only the families. Text already falling back to them is
-/// returned equal.
+/// them; a span without a style, or with one that names no families,
+/// takes its parent's, or, at the [root], gets one with only the
+/// families. Text already falling back to them is returned equal.
 InlineSpan _withFallback(InlineSpan span, {bool root = false}) {
   if (span is! TextSpan) return span;
   final style = span.style;
   return TextSpan(
     text: span.text,
     children: span.children?.map(_withFallback).toList(),
-    style: style == null
-        ? (root ? TextStyle(fontFamilyFallback: _fallbackFamilies) : null)
-        : _fallingBack(style),
+    style: switch (style) {
+      null => root ? TextStyle(fontFamilyFallback: _fallbackFamilies) : null,
+      // The engine replaces the parent's families with any the style
+      // names, whatever its `inherit`: given only the fallback families,
+      // the span would lose its parent's own.
+      TextStyle(fontFamily: null, fontFamilyFallback: null || [])
+          when !root =>
+        style,
+      final TextStyle style => _fallingBack(style),
+    },
     recognizer: span.recognizer,
     mouseCursor: span.mouseCursor,
     onEnter: span.onEnter,

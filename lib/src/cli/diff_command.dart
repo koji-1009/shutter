@@ -23,8 +23,9 @@ class DiffCommand(final ShutterContext context) extends Command<int> {
         'composite',
         negatable: false,
         help:
-            'Also write one image per changed entry holding its before, '
-            'diff and after panels, to attach on its own.',
+            'Also write one image per entry that has something to show, '
+            'holding its before, diff and after panels, to attach on its '
+            'own.',
       )
       ..addOption(
         'direction',

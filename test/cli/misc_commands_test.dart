@@ -6,6 +6,7 @@ import 'package:shutter/src/cli/context.dart';
 import 'package:shutter/src/cli/init_command.dart';
 import 'package:shutter/src/cli/manual_text.dart';
 import 'package:shutter/src/cli/runner.dart';
+import 'package:shutter/src/cli/text_command.dart';
 import 'package:shutter/src/engine/flutter_test_engine.dart';
 import 'package:shutter/src/project/flutter_sdk.dart';
 import 'package:test/test.dart';
@@ -148,10 +149,80 @@ void main() {
     expect(cupertino, contains('CupertinoApp('));
   });
 
-  test('agent and manual print the shipped texts', () async {
-    final root = createProject();
-    expect((await runCli(['agent'], fakeContext(root))).stdout, agentText);
-    expect((await runCli(['manual'], fakeContext(root))).stdout, manualText);
+  group('agent and manual', () {
+    test('all prints the shipped texts', () async {
+      final root = createProject();
+      expect(
+        (await runCli(['agent', 'all'], fakeContext(root))).stdout,
+        agentText,
+      );
+      expect(
+        (await runCli(['manual', 'all'], fakeContext(root))).stdout,
+        manualText,
+      );
+    });
+
+    test('no argument prints the core', () async {
+      final root = createProject();
+      final agent = await runCli(['agent'], fakeContext(root));
+      expect(agent.exitCode, 0);
+      expect(agent.stdout, TextSections(agentText).core);
+      expect(agent.stdout, startsWith('# shutter — agent playbook\n'));
+      expect(agent.stdout, isNot(contains('\n## ')));
+      final manual = await runCli(['manual'], fakeContext(root));
+      expect(manual.stdout, TextSections(manualText).core);
+      expect(manual.stdout, startsWith('# shutter manual\n'));
+    });
+
+    test('a topic named twice prints once', () async {
+      final result = await runCli([
+        'agent',
+        'network',
+        'network',
+      ], fakeContext(createProject()));
+      expect(result.stdout, TextSections(agentText).section('network'));
+    });
+
+    test('all takes no other topic', () async {
+      final result = await runCli([
+        'agent',
+        'all',
+        'patterns',
+      ], fakeContext(createProject()));
+      expect(result.exitCode, 64);
+      expect(result.stderr, contains('`all` takes no other topic.'));
+    });
+
+    test('a topic prints its section, several in the order named', () async {
+      final root = createProject();
+      final one = await runCli(['agent', 'patterns'], fakeContext(root));
+      expect(one.stdout, startsWith('## Patterns\n'));
+      expect(one.stdout, isNot(contains('## States')));
+      final two = await runCli([
+        'manual',
+        'locale',
+        'platform',
+      ], fakeContext(root));
+      expect(two.stdout, startsWith('## Locale\n'));
+      expect(two.stdout, contains('\n\n## Platform\n'));
+    });
+
+    test('an unknown topic is a usage error listing the topics', () async {
+      final result = await runCli([
+        'agent',
+        'nope',
+      ], fakeContext(createProject()));
+      expect(result.exitCode, 64);
+      expect(result.stderr, contains('no topic nope in `shutter agent`.'));
+      expect(result.stderr, contains('shutter agent [<topic>... | all]'));
+      expect(result.stderr, contains('Topics: patterns, states, refactor'));
+      final manual = await runCli([
+        'manual',
+        'nope',
+      ], fakeContext(createProject()));
+      expect(manual.stderr, contains('no section nope in `shutter manual`.'));
+      expect(manual.stderr, contains('Sections: what-shutter-shoots, '));
+    });
   });
 
   test('usage mentions the agent playbook', () async {

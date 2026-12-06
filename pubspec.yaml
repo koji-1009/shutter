@@ -1,6 +1,6 @@
 name: shutter
 description: >-
-  Renders a Flutter project's widget previews to PNG, reusing the ones it already has, and diffs two runs pixel by pixel into before and after images of a change.
+  Turns the code diff of a Flutter pull request into before and after images of the widgets it changes, rendered from the project's @Preview functions in flutter test.
 version: 1.4.3
 repository: https://github.com/koji-1009/shutter
 issue_tracker: https://github.com/koji-1009/shutter/issues

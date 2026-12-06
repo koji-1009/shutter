@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+The playbook and the manual, printed by topic.
+
+* `shutter agent` prints the core of the playbook: the steps from installing shutter to the images attached to the pull request, the rules of a preview file, and an index of its topics (`patterns`, `states`, `refactor`, `widget`, `shell`, `network`, `semantics`). `shutter agent <topic>...` prints the topics named, and `shutter agent all` the whole playbook.
+* `shutter manual` prints an index of its sections, `shutter manual <section>...` the sections named, and `shutter manual all` the whole reference. A name that is neither a section nor `all`, or `all` with another name, is a usage error, for both commands.
+* The `shutter-visual-check` skill holds the playbook split the same way: `SKILL.md` is its core, and `references/<topic>.md` each topic. Its description names the shutter diff and the pull request.
+* The README, the playbook, and the package description describe shutter as turning the code diff of a pull request into before and after images, and `shutter --help` as turning the code diff of a Flutter change into them.
+* The comment in the shell `shutter init` writes calls the preview dir's shell part of the project.
+* The README keeps what shutter does, how to install it, and its limits. The preview file example, the YAML output, the commands, the exit codes, and the experimental features are in the manual: `shutter manual where-previews-come-from`, `output`, `commands`, `exit-codes`, and `experimental`.
+* `shutter diff --composite`'s help says it writes a sheet for every entry that has something to show, `added` and `removed` included, as it does.
+
 ## 1.4.3
 
 * A text span whose style names no font family, such as `TextSpan(style: TextStyle(fontSize: 28))` inside text in a google_fonts font, was given the host fallback fonts as its own families, which replaced its parent's: it was drawn in the test font's boxes or a host font. Such a span now keeps its parent's font, as on a device.

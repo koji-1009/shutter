@@ -17,7 +17,8 @@ final _absent = Rgba(0, 0, Uint8List(0));
 
 /// Compares [before] and [after] by shot id. [dir] is the diff directory
 /// the images go into: with [images], `<id>.png` marking the differing
-/// pixels of every entry that has both of them; with [composite],
+/// pixels of every entry that has both of them and whose pixels differ;
+/// with [composite],
 /// `<id>-composite.png` holding the before, diff and after panels of every
 /// entry that has something to show, under the title [titles] holds for
 /// its sheet (see [CompositeLayout.title]).

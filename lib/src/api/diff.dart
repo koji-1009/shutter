@@ -200,7 +200,7 @@ final class const ShotDiffEntry({
   final String? afterPng,
 
   /// Absolute path of the image marking the differing pixels in red, with
-  /// images, on a [DiffStatus.changed] entry.
+  /// images, on an entry with both images whose pixels differ.
   final String? diffPng,
 
   /// Absolute path of the sheet, with a [DiffComposite].
@@ -241,8 +241,8 @@ final class const ShotDiffEntry({
 /// absolute) such as [ShotRun.dir], a run id, `latest`, or `latest~N` for
 /// the run N before it.
 ///
-/// With [images], an image marking the differing pixels of each changed
-/// entry is written; with [composite], a sheet for each entry that has
+/// With [images], an image marking the differing pixels of each entry with
+/// both images whose pixels differ is written; with [composite], a sheet for each entry that has
 /// something to show. Both go into a new directory under
 /// `.dart_tool/shutter/diffs/`.
 ///

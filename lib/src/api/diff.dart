@@ -12,7 +12,7 @@ import 'shot.dart';
 
 /// The sheets [diff] writes, as `shutter diff --composite`: one image per
 /// entry that has something to show, holding its before, diff, and after
-/// panels, to attach on its own.
+/// panels.
 final class const DiffComposite({
   /// How the three panels are laid out.
   final CompositeDirection direction = CompositeDirection.auto,
@@ -200,7 +200,7 @@ final class const ShotDiffEntry({
   final String? afterPng,
 
   /// Absolute path of the image marking the differing pixels in red, with
-  /// images, on a [DiffStatus.changed] entry.
+  /// images, on an entry with both images whose pixels differ.
   final String? diffPng,
 
   /// Absolute path of the sheet, with a [DiffComposite].
@@ -241,10 +241,10 @@ final class const ShotDiffEntry({
 /// absolute) such as [ShotRun.dir], a run id, `latest`, or `latest~N` for
 /// the run N before it.
 ///
-/// With [images], an image marking the differing pixels of each changed
-/// entry is written; with [composite], a sheet for each entry that has
-/// something to show. Both go into a new directory under
-/// `.dart_tool/shutter/diffs/`.
+/// With [images], an image marking the differing pixels of each entry with
+/// both images whose pixels differ is written; with [composite], a sheet
+/// for each entry that has something to show. Both go into a new directory
+/// under `.dart_tool/shutter/diffs/`.
 ///
 /// Changes are the result, not an error. Throws a [ShutterException] when
 /// a run is not found, or a [DiffComposite.title] is asked for and there

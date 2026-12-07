@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+The playbook and the manual, printed by topic.
+
+* `shutter agent` prints the core of the playbook: its steps, the rules of a preview file, and an index of its topics (`patterns`, `states`, `refactor`, `widget`, `shell`, `network`, `semantics`). `shutter agent <topic>...` prints the topics named, and `shutter agent all` the whole playbook.
+* `shutter manual` prints an index of its sections, `shutter manual <section>...` the sections named, and `shutter manual all` the whole manual.
+* For either command, a name that is not one of its topics or sections, or `all` with another name, is a usage error; `shutter help agent` and `shutter help manual` list the names.
+* The `shutter-visual-check` skill keeps only when to use shutter and that `shutter agent` is the playbook.
+* The `patterns` topic (one `MultiPreview` for what a `Preview` sets, one pair of runs per option otherwise) and the `refactor` topic are new.
+* The playbook's steps pass `--composite` to `diff`.
+* The package description and `shutter --help` describe shutter as turning a change in Flutter code into images, and the footer of `shutter --help` names only `shutter agent`.
+* The README keeps what shutter does, what the agent does, how to install and run it, the Dart library, and its limits; the preview file example, the YAML output, the commands, the exit codes, and the experimental features are in `shutter manual where-previews-come-from`, `output`, `commands`, `exit-codes`, and `experimental`.
+* The manual and `shutter diff --images`'s help say the marked image is written only for an entry with both images whose pixels differ.
+* `shutter diff --composite`'s help says which entries get a sheet: those whose pixels differ, or that have an image on one side only.
+
 ## 1.4.3
 
 * A text span whose style names no font family, such as `TextSpan(style: TextStyle(fontSize: 28))` inside text in a google_fonts font, was given the host fallback fonts as its own families, which replaced its parent's: it was drawn in the test font's boxes or a host font. Such a span now keeps its parent's font, as on a device.

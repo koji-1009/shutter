@@ -26,17 +26,19 @@ CommandRunner<int> buildCommandRunner([ShutterContext? context]) {
     ..addCommand(
       TextCommand(
         name: 'agent',
-        description: 'Print the step-by-step playbook for AI agents.',
+        description:
+            "Print the playbook's core for AI agents, or the topics named.",
         text: agentText,
+        part: 'topic',
       ),
     )
     ..addCommand(
       TextCommand(
         name: 'manual',
         description:
-            'Print the concepts: shots, drawing model, engine, ids, '
-            'exit codes, output.',
+            'List the sections of the reference, or print those named.',
         text: manualText,
+        part: 'section',
       ),
     )
     ..addCommand(DoctorCommand(ctx))
@@ -49,7 +51,10 @@ CommandRunner<int> buildCommandRunner([ShutterContext? context]) {
 
 class _ShutterRunner extends CommandRunner<int> {
   _ShutterRunner()
-    : super('shutter', 'Express a change to a Flutter widget as an image.');
+    : super(
+        'shutter',
+        'Turn a change in Flutter code into before and after images.',
+      );
 
   @override
   void printUsage() => ShutterIO.stdoutSink.writeln(usage);
@@ -72,7 +77,5 @@ class _ShutterRunner extends CommandRunner<int> {
   }
 
   @override
-  String get usageFooter =>
-      '\nAI agents: run `shutter agent` first — it is the step-by-step '
-      'playbook. `shutter manual` is the conceptual reference.';
+  String get usageFooter => '\nAI agents: run `shutter agent` first.';
 }

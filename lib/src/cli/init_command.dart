@@ -24,9 +24,7 @@ import '${library.uri}';
 /// app with its own design system returns its own app widget instead
 /// (for example a WidgetsApp).
 ///
-/// In the preview dir this file is committed, so every clone and CI shoot
-/// with the same ambient. A shell made for one task and not meant to be
-/// committed goes under .dart_tool/ instead (`shutter init --shell
+/// A shell made for one task goes under .dart_tool/ (`shutter init --shell
 /// .dart_tool/shutter/shell.dart`), named with `shutter shot --shell`.
 /// Import the app with package: URIs there.
 $app''';

@@ -3,26 +3,68 @@
 const String manualText = r'''
 # shutter manual
 
+Shutter turns a code change into images: it renders the project's previews to PNG in `flutter test`, before the change and after it, and compares the two runs.
+`shutter manual <section>...` prints the sections named, and `shutter manual all` the whole document:
+
+* `what-shutter-shoots`: preview files, `--widget`, and `semantics` as subjects.
+* `where-previews-come-from`: which files `shot` takes, the preview dir, and how previews are found.
+* `one-widget-without-a-preview-file`: `--widget`, `--import`, and `--size`.
+* `actions`: `--tap`, `--enter`, `--press`, `--hover`, `--focus`, and their targets.
+* `capturing-the-screen`: `--capture screen` and `--viewport`.
+* `platform`: `--platform ios`.
+* `pixel-ratio`: `--pixel-ratio`.
+* `safe-area`: `--safe-area`.
+* `brightness-and-text-scale`: `--brightness` and `--text-scale`.
+* `locale`: `--locale`.
+* `the-semantics-tree`: what `shutter semantics` draws.
+* `drawing-model`: shell, captured region, viewport, fonts, settling, and errors.
+* `network-images`: `--network-image`.
+* `experimental`: the default shell, a preview's `theme`, `--keyboard`, and google_fonts.
+* `limitations-of-the-flutter_test-engine`: what rendering through `flutter test` cannot shoot.
+* `engine`: how the PNGs are made.
+* `runs`: run directories, `manifest.json`, `latest`, `prune`, and shot ids.
+* `diff`: statuses, `--images`, `--composite`, and `--title`.
+* `output`: the YAML `shot`, `semantics`, and `diff` print.
+* `exit-codes`: what each command exits with.
+* `commands`: every command and its options.
+
 ## What shutter shoots
 
-Shutter renders widgets to PNG and compares two runs, so a visual change can be shown as before and after images.
 The subjects are the widgets of the preview files you name: a preview file imports any widget of the app (it needs no annotation of its own) and returns it from a function annotated with Flutter's `@Preview`.
 `@Preview` describes one widget with its wrapper, theme, size, brightness, text scale, and localizations.
-The Flutter Widget Previewer (`flutter widget-preview start`) mounts it the same way but has no way out as an image; shutter gives it one.
 
 * `shot <preview-file>...`: the previews in the named files.
 * `shot --widget '<expression>'`: one Dart expression of type `Widget`, with `--import` for the files under `lib/` or `package:` URIs it needs and `--size` for the size it is shot at, for a look without writing a preview file.
 * `semantics`: the same subjects, drawn as their semantics tree, what assistive technology reads (see The semantics tree).
 
-Shutter keeps no golden images, no catalogue, and no git knowledge.
-Every comparison is between two runs you made, so there is no environment drift to manage and no update ritual.
+Every comparison is between two runs you made; its images are files under `.dart_tool/shutter/`.
 
 ## Where previews come from
 
 `shot` takes any file under `lib/` with `@Preview` functions (Flutter's `@Preview` works only under `lib/`), so previews the project already has are named as they are.
 New preview files go in the preview dir, which also holds `shell.dart`: `lib/preview/` for apps and `lib/src/preview/` for packages (off the public API surface).
 A project counts as a package unless its `pubspec.yaml` says `publish_to: none`; an existing `lib/src/preview/` always wins.
-Preview files are committed: the same subjects are shot before and after a change, and the previewer draws them too.
+
+```dart
+// lib/preview/notification_tile_preview.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widget_previews.dart';
+
+import '../widgets/notification_tile.dart';
+
+@Preview(name: 'NotificationTile', size: Size(360, double.infinity))
+Widget notificationTile() => const Material(
+  child: NotificationTile(
+    icon: Icons.local_shipping_outlined,
+    title: 'Your order has shipped',
+    body: 'It arrives tomorrow. Track the delivery or change where to leave it in the app.',
+    timestamp: '5m',
+    unread: true,
+  ),
+);
+```
+
+`Size(360, double.infinity)` shoots the tile 360 wide at the height it takes in a list, and the `Material` paints the surface it sits on.
 `shot` shoots only the files it is given.
 A path is relative to the working directory (or absolute); a named file without a `@Preview` stops the shot with exit 66.
 
@@ -38,10 +80,11 @@ A path is relative to the working directory (or absolute); a named file without 
 
 ## One widget without a preview file
 
-`--widget` is shot instead of preview files: nothing under `lib/` is scanned, and nothing is written to the project outside `.dart_tool/shutter/`.
+`--widget` is shot instead of preview files: nothing under `lib/` is scanned, and no preview file is written.
 The generated test imports `package:flutter/widgets.dart` and every `--import`, and shoots the expression as a `Preview` named after it, sized by `--size`.
 Without `--size` the widget is shot at its own height and at its own width up to the viewport's (see Drawing model).
-`--size unbounded` lifts that limit too: the widget is laid out with neither dimension bounded and shot at its own size, past the viewport when it is larger (with `--capture screen`, the PNG stops at the viewport). Text then wraps only at its own line breaks, and a widget that needs a bounded width (an `Expanded` in a `Row`) fails there.
+`--size unbounded` lifts that limit too: the widget is laid out with neither dimension bounded and shot at its own size, past the viewport when it is larger (with `--capture screen`, the PNG stops at the viewport).
+Text then wraps only at its own line breaks, and a widget that needs a bounded width (an `Expanded` in a `Row`) fails there.
 `--size <width>x`, a width without a height, shoots it at that width and its own height, as `Size(360, double.infinity)` does in a preview: the width of the list or column it sits in, with text wrapping there and the height growing to fit.
 An `--import` path is relative to the working directory (or absolute) and must be under `lib/`; `package:` URIs pass through.
 The shot id hashes the expression and the resolved imports, so the same `--widget` and `--import` give the same id in every run, from any working directory; `--size`, a width alone or `unbounded` included, does not change the id.
@@ -62,7 +105,8 @@ A state that comes from a gesture or from typing is shot by acting on the previe
 A target is `key:<value>` (a `ValueKey<String>`), `text:<string>` (a `Text` showing exactly that string, or an `EditableText` holding it), `label:<string>` (a widget whose semantics label is exactly that string: a text field's `labelText` or `hintText`, a button's text), or `type:<Widget>` (a widget of that type, with or without type arguments: `type:Checkbox`, `type:DropdownButton<String>`); offstage widgets do not count.
 `label:` names a text field without a key: `--enter 'label:Email=example@example.com'`.
 Each action is followed by `--settle` milliseconds drawn in 16 ms frames, as on a device, so `--settle` is also how long after an action the capture comes: an animation the action starts (ink, a check mark, a menu opening) is shot at that point of its course.
-`flutter test` runs as Android, so Material 3 presses use `InkSparkle`: its sparkle shows from about 100 ms to about 600 ms of a press, then the flat pressed overlay stays, as on a device. With `--platform ios` they use `InkRipple`, as on an iPhone (see Platform).
+`flutter test` runs as Android, so Material 3 presses use `InkSparkle`: its sparkle shows from about 100 ms to about 600 ms of a press, then the flat pressed overlay stays, as on a device.
+With `--platform ios` they use `InkRipple`, as on an iPhone (see Platform).
 
 The actions apply to every preview of the run.
 A preview is an `error` shot, without a PNG and with `at` pointing at the preview, when a target matches no widget or more than one, when a pointer at the target's centre does not reach it (covered, outside the viewport, or ignoring pointers), when an `--enter` target holds no text field or more than one, or when a `--focus` target cannot take focus.
@@ -179,8 +223,7 @@ The same holds for ink: a press, hover, or focus is drawn on the nearest `Materi
 The project's shell replaces the default one entirely, so it decides what surrounds every shot: a Material surface (what `shutter init` writes, and what widgets such as `ListTile` or `TextField` need), a `CupertinoApp`, or a `WidgetsApp` with the app's own design system.
 Shutter adds no design library to a shell without one.
 
-`<preview dir>/shell.dart` is the default because it is committed: every clone and CI shoot with the same ambient.
-A shell made for one task and not meant to be committed goes under `.dart_tool/`: `shutter init --shell .dart_tool/shutter/shell.dart` writes it there, `shutter shot --shell .dart_tool/shutter/shell.dart` shoots with it, and `shutter doctor --shell` checks it.
+A shell made for one task goes under `.dart_tool/`: `shutter init --shell .dart_tool/shutter/shell.dart` writes it there, `shutter shot --shell .dart_tool/shutter/shell.dart` shoots with it, and `shutter doctor --shell` checks it.
 `--shell` takes any path; a shell outside `lib/` is imported by its file URI, so it imports the app with `package:` URIs.
 Each run records its shell file in `manifest.json`, with the sha256 of its bytes (not of the files it imports).
 
@@ -194,7 +237,8 @@ Images render at a device pixel ratio of 2, unless `--pixel-ratio` gives another
 Elevation paints its shadow as on a device; `flutter_test` would draw a solid outline in its place.
 
 Fonts: every family in the project's `FontManifest.json` (pubspec `fonts:`, package fonts, MaterialIcons) plus Roboto from the Flutter SDK cache.
-The test engine has no system font fallback, so a glyph missing from the style's fonts would render as a box. As on a device, shutter falls back to the host's fonts.
+The test engine has no system font fallback, so a glyph missing from the style's fonts would render as a box.
+As on a device, shutter falls back to the host's fonts.
 Every run loads a fixed list of the host's fonts, in this order: CJK and emoji, then the UI font and the fonts for Simplified Chinese, Hangul, Thai, Arabic, Hebrew, and Devanagari.
 On macOS these are Hiragino Sans W3/W6, Apple Color Emoji, SF Pro, Hiragino Sans GB, Apple SD Gothic Neo, Thonburi, SF Arabic, SF Hebrew, and Kohinoor; on Linux, Noto Sans CJK, Noto Color Emoji, and Noto Sans (Thai, Arabic, Hebrew, Devanagari); on Windows, Yu Gothic, Segoe UI Emoji, Segoe UI (with Arabic and Hebrew), Microsoft YaHei, Malgun Gothic, Leelawadee UI, and Nirmala UI.
 A Han character takes the Japanese form when the CJK font has it.
@@ -204,15 +248,19 @@ The run shoots again with the fonts picked.
 They last for that run only, so the same text renders with the same fonts in every run; what each host font draws is kept in `.dart_tool/shutter/fonts/host/`.
 The fallback fonts are appended as `fontFamilyFallback` to the ambient default text style, and to the text theme of every design library whose theme the shell or the preview's `theme` provides (SDK or package); text whose glyphs exist in its own font renders unchanged.
 Each frame, before layout, they are also appended to the text of every paragraph and text field, so text whose style keeps them out falls back too: a style that inherits nothing, such as a `CupertinoAlertDialog`'s, or one with its own `fontFamilyFallback`, such as google_fonts'.
-Cupertino text names the system font through the families `CupertinoSystemText` and `CupertinoSystemDisplay`, which the test engine does not resolve. On a macOS host they get SF Pro from `/System/Library/Fonts/`, as a macOS app does and as iOS draws; on other hosts, Roboto, the Android system font.
+Cupertino text names the system font through the families `CupertinoSystemText` and `CupertinoSystemDisplay`, which the test engine does not resolve.
+On a macOS host they get SF Pro from `/System/Library/Fonts/`, as a macOS app does and as iOS draws; on other hosts, Roboto, the Android system font.
 Host fonts come from the machine that shoots, so compare runs made on the same machine.
 
-Settling: `Image` widgets are precached, then one `pump(settle)` (`--settle`, default 300 ms); after each action, `--settle` ms more in 16 ms frames. `pumpAndSettle` is never used, because a loading indicator never settles.
+Settling: `Image` widgets are precached, then one `pump(settle)` (`--settle`, default 300 ms); after each action, `--settle` ms more in 16 ms frames.
+`pumpAndSettle` is never used, because a loading indicator never settles.
 
-HTTP is blocked by the test binding. A `NetworkImage` fails and the shot is `error`, unless `--network-image` serves its URL (see Network images).
+HTTP is blocked by the test binding.
+A `NetworkImage` fails and the shot is `error`, unless `--network-image` serves its URL (see Network images).
 
 Errors (exceptions, overflows, failed image loads) do not stop the run.
-The first one becomes the shot's `error`, and the first `lib/` location in its report becomes `at` (never generated code under `.dart_tool/shutter/`). For an image that fails to load, `at` is where the failing `Image` widget is created; when the report names no `lib/` location, `at` is the preview.
+The first one becomes the shot's `error`, and the first `lib/` location in its report becomes `at` (never generated code under `.dart_tool/shutter/`).
+For an image that fails to load, `at` is where the failing `Image` widget is created; when the report names no `lib/` location, `at` is the preview.
 The PNG is still written when the frame was painted: overflow stripes are evidence.
 A shot is also `error` when nothing was painted (a shell or wrapper that does not build its child), and when it never finished (a timeout, or the test process exiting); `at` then points at the preview.
 
@@ -222,12 +270,11 @@ The test binding answers every HTTP request with status 400, so an `Image.networ
 `shot --network-image <url>=<file>` serves a file you fetched beforehand for that URL: a `NetworkImage` that requests the URL gets the file's bytes, as if the server had sent them, and is drawn as on a device.
 
 ```bash
-curl --create-dirs -o .dart_tool/shutter/images/avatar.png https://example.com/avatar.png
 shutter shot lib/preview/profile_preview.dart --network-image https://example.com/avatar.png=.dart_tool/shutter/images/avatar.png
 ```
 
 * The URL ends at the last `=`, so a query keeps its own: `'https://example.com/a.png?w=96=test/images/a.png'`. It is matched against the URL the `NetworkImage` requests, as `Uri` compares them.
-* The file is relative to the working directory (or absolute), anywhere on disk. A file kept for one task goes under `.dart_tool/shutter/`; images every change is shot with can be committed, under `test/` for example.
+* The file is relative to the working directory, or absolute.
 * Repeatable, one per URL. A URL that is not served still fails, so a missed image is an `error` shot naming its URL, never a silent blank.
 * The image is in the shot when an `Image` widget shows it (`Image.network`, or `Image(image: NetworkImage(...))`): `Image` widgets are precached before the capture.
 * Only what `NetworkImage` fetches is served. Another HTTP client asking for a served URL, such as `package:http`, fails.
@@ -269,15 +316,16 @@ A widget that reads the inset moves as on a device: a `Scaffold` shrinks its bod
 A widget that does not read it is shot as without `--keyboard`.
 The inset leaves room above it only in a preview with a finite height, such as a screen.
 The keyboard itself is not drawn: in either capture, the area it would cover shows what the app paints there, such as a `Scaffold`'s background, and the shot keeps the preview's full size.
-`--keyboard-tint <color>` (`RRGGBB` or `AARRGGBB`, `#` optional: `9E9E9E`) paints that area in the color, over what the app paints there, and with `--capture screen` over menus and dialogs too. It only paints: actions reach the app under it as without it.
-Keyboards differ in height by device and input method, so there is no default: give the height of the keyboard on the device the screen is laid out for. On that device, with the keyboard up, the app reads it as `MediaQuery.viewInsetsOf(context).bottom`, in the logical pixels `--keyboard` takes.
+`--keyboard-tint <color>` (`RRGGBB` or `AARRGGBB`, `#` optional: `9E9E9E`) paints that area in the color, over what the app paints there, and with `--capture screen` over menus and dialogs too.
+It only paints: actions reach the app under it as without it.
+Keyboards differ in height by device and input method, so there is no default: give the height of the keyboard on the device the screen is laid out for.
+On that device, with the keyboard up, the app reads it as `MediaQuery.viewInsetsOf(context).bottom`, in the logical pixels `--keyboard` takes.
 `--enter` puts text into a field without raising any keyboard, so the state while typing is shot with both:
 
 ```bash
 shutter shot lib/preview/login_preview.dart --enter 'label:Email=example@example.com' --keyboard 336
 ```
 
-When posting a shot without `--keyboard-tint`, say that the band at the bottom stands for the keyboard: nothing in the image shows it.
 The run records the height and the tint as it does its actions; neither is part of shot ids, so a run with `--keyboard` pairs shot for shot with one without.
 
 ### google_fonts
@@ -290,7 +338,7 @@ google_fonts looks for a font among bundled assets, then in a device cache, then
 Shutter serves the files it has cached in `.dart_tool/shutter/fonts/google_fonts/` as bundled assets and registers them before the first frame.
 A font missing from that cache makes google_fonts fail during the shot (reported as an error, or, from google_fonts 8.2, only printed); shutter downloads every file named by those failures from `fonts.gstatic.com` (checking length and sha256 against the google_fonts package the project resolves), then shoots again.
 A font that cannot be downloaded (offline, unknown file) leaves the shot `error`, naming the font, with `at` pointing at the preview; the text is never silently drawn in another font.
-Downloads need network access once per font; keep `.dart_tool/shutter/fonts/` (for example as a CI cache) to shoot offline afterwards.
+Downloads need network access once per font; keep `.dart_tool/shutter/fonts/` to shoot offline afterwards.
 Projects that set `GoogleFonts.config.allowRuntimeFetching = false` are handled the same way: the missing asset name is looked up and downloaded.
 Fonts bundled in the project's assets are used as they are.
 
@@ -319,9 +367,10 @@ When Flutter ships a capture command in the previewer itself, it replaces v1 wit
 `shot` prints the run directory as `run:`; `diff` accepts a run's directory, its id, `latest` for the newest run, or `latest~N` for the run N before it.
 `latest` counts runs in id order (time, then suffix) and skips a run still being shot, whose `manifest.json` is not written yet.
 
-`.dart_tool/shutter/` is ignored by git with the rest of `.dart_tool/`; shutter writes nothing else into the project.
+`.dart_tool/shutter/` is ignored by git with the rest of `.dart_tool/`.
 Runs, diff images, and downloaded google_fonts accumulate there until you delete it; `flutter clean` deletes it with `.dart_tool/`.
-`shutter prune --keep <n>` deletes every run but the newest n, counted as `latest` counts them, whoever shot them; `--keep 0` deletes them all. A run still being shot, whose `manifest.json` is not written yet, is left as it is, and diff images and fonts are not touched.
+`shutter prune --keep <n>` deletes every run but the newest n, counted as `latest` counts them, whoever shot them; `--keep 0` deletes them all.
+A run still being shot, whose `manifest.json` is not written yet, is left as it is, and diff images and fonts are not touched.
 It prints YAML starting with `# shutter ai-report v1`: the run directories `removed` and `kept`, oldest first.
 
 ### Ids
@@ -345,17 +394,22 @@ Renaming a function, moving it to another file, or inserting an annotation befor
 An error is part of what was shot: the same error with the same image on both sides is `unchanged`, and every entry carries its shot's `error` and `at`.
 An entry carries the size of its after shot (the before shot for `removed`); a `changed` entry whose size changed also carries `before_size`.
 Byte-identical PNGs are unchanged; otherwise pixels are compared as exact RGBA on the union of both canvases, and `diff_ratio` records the share that differs.
-Each entry points at its `before` / `after` PNGs inside the two run directories; no image is copied and nothing is written.
-With `--images`, each `changed` entry with both images also gets `<id>.png` in `.dart_tool/shutter/diffs/<diff-id>/`: the before image faded, differing pixels in red.
-With `--composite`, each entry that has something to show also gets `<id>-composite.png` there: the before, diff and after panels on the union canvas, each under its caption, as one image to attach on its own. The entry points at it as `composite`; both flags together write both files.
+Each entry points at its `before` / `after` PNGs inside the two run directories; without `--images` or `--composite`, nothing is written.
+With `--images`, each `changed` entry with both images and a differing pixel also gets `<id>.png` in `.dart_tool/shutter/diffs/<diff-id>/`: the before image faded, differing pixels in red.
+With `--composite`, each entry that has something to show also gets `<id>-composite.png` there: the before, diff and after panels on the union canvas, each under its caption.
+The entry points at it as `composite`; both flags together write both files.
 `--direction horizontal` puts the three panels side by side, `vertical` stacks them, and the default `auto` puts a portrait shot side by side and a landscape one stacked, so that all three panels stay in one view whatever the subject's shape.
-An entry with an image on one side only — a shot the code no longer renders, or one whose id the edit changed — gets a sheet too, with the absent panel left as background and the diff panel all red. An entry whose two PNGs are identical gets none: there is nothing to draw.
+An entry with an image on one side only — a shot the code no longer renders, or one whose id the edit changed — gets a sheet too, with the absent panel left as background and the diff panel all red.
+An entry whose two PNGs are identical gets none: there is nothing to draw.
 The panels are never scaled, so a large subject makes a large PNG; the marked image of `--images` is the one to open when a change is too thin to survive a viewer scaling the sheet down.
 A caption has its panel and the one gutter beside it: a caption too long for that is drawn a size down, and a diff caption too long even for the smallest font drops the share and keeps the pixel count, rather than running past the sheet's edge or over the next panel's.
-`--title <text>` draws a line of text above the panels of every sheet. It is rendered by Flutter, so any script the host has a font for works; that needs a Flutter SDK, which the rest of `diff` does not.
-Every sheet size is known before the title is drawn, so the text is laid out in exactly the room that size of sheet leaves between its gutters, at the size the caption bands are set in, and is neither scaled nor re-wrapped afterwards. That is one `flutter test` run per distinct sheet size: one for a diff of a single widget, more when the entries differ in size.
+`--title <text>` draws a line of text above the panels of every sheet.
+It is rendered by Flutter, so any script the host has a font for works; that needs a Flutter SDK, which the rest of `diff` does not.
+Every sheet size is known before the title is drawn, so the text is laid out in exactly the room that size of sheet leaves between its gutters, at the size the caption bands are set in, and is neither scaled nor re-wrapped afterwards.
+That is one `flutter test` run per distinct sheet size: one for a diff of a single widget, more when the entries differ in size.
 Because the text is laid out at the size it is drawn, the render says how many lines it took: a title that did not fit one line is reported on stderr with the width of the sheets it did not fit.
-When the two runs were shot with different shells (path or sha256), `shell` shows each run's (`default` for the default shell): a shell change alters every image without any widget changing. The entries are compared as always.
+When the two runs were shot with different shells (path or sha256), `shell` shows each run's (`default` for the default shell): a shell change alters every image without any widget changing.
+The entries are compared as always.
 
 ## Output
 
@@ -363,6 +417,41 @@ When the two runs were shot with different shells (path or sha256), `shell` show
 `shot` gives `run`, `shell` (the shell file with its sha256, or `default`), `platform` (as iOS), `pixel_ratio` (other than 2), `safe_area`, `brightness` (dark), `text_scale` (other than 1), `locale`, `actions`, `capture`, `viewport`, `keyboard`, `keyboard_tint`, and `network_images` (when given), `summary`, and `shots`, errors first.
 `semantics` gives the same, with `image: semantics` after `shell`.
 `diff` gives `diff` (with `--images` or `--composite`), `before`, `after`, `shell`, `image`, `platform`, `pixel_ratio`, `safe_area`, `brightness`, `text_scale`, `locale`, `actions`, `capture`, `viewport`, `keyboard`, `keyboard_tint`, and `network_images` (each when the two runs differ in it; `image` is `paint` for a `shot` run), `summary`, and `entries` in the order changed → added → removed → unchanged.
+
+```console
+$ shutter shot lib/preview/notification_tile_preview.dart
+# shutter ai-report v1
+run: /path/to/app/.dart_tool/shutter/runs/20260919T143503Z
+shell: {path: lib/preview/shell.dart, sha256: 3bd0d8689642b359420876d859d4cfe94a404b7bdeb75ba237da990c310e936b}
+summary: {error: 0, ok: 1}
+shots:
+  - id: "03a31f8f5d859fec.0"
+    status: ok
+    name: NotificationTile
+    file: lib/preview/notification_tile_preview.dart:6
+    size: [360, 68]
+    png: /path/to/app/.dart_tool/shutter/runs/20260919T143503Z/03a31f8f5d859fec.0.png
+```
+
+```console
+$ shutter diff 20260919T143503Z 20260919T143514Z --images
+# shutter ai-report v1
+diff: /path/to/app/.dart_tool/shutter/diffs/20260919T143525Z
+before: /path/to/app/.dart_tool/shutter/runs/20260919T143503Z
+after: /path/to/app/.dart_tool/shutter/runs/20260919T143514Z
+summary: {changed: 1, added: 0, removed: 0, unchanged: 0}
+entries:
+  - id: "03a31f8f5d859fec.0"
+    status: changed
+    name: NotificationTile
+    file: lib/preview/notification_tile_preview.dart:6
+    size: [360, 106]
+    before_size: [360, 68]
+    diff_ratio: 0.4158
+    before: /path/to/app/.dart_tool/shutter/runs/20260919T143503Z/03a31f8f5d859fec.0.png
+    after: /path/to/app/.dart_tool/shutter/runs/20260919T143514Z/03a31f8f5d859fec.0.png
+    diff: /path/to/app/.dart_tool/shutter/diffs/20260919T143525Z/03a31f8f5d859fec.0.png
+```
 
 ## Exit codes
 
@@ -379,8 +468,8 @@ Other failures follow sysexits: 64 usage, 66 missing run or file, 69 no Flutter 
 
 | command     | purpose                                                                                                                                                                                                                                                                                                                                          |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `agent`     | the step-by-step playbook                                                                                                                                                                                                                                                                                                                        |
-| `manual`    | this document                                                                                                                                                                                                                                                                                                                                    |
+| `agent`     | the playbook's core (steps, preview files, topic index), the topics named (`<topic>...`), or the whole playbook (`all`)                                                                                                                                                                                                                          |
+| `manual`    | the index of this document, the sections named (`<section>...`), or the whole document (`all`)                                                                                                                                                                                                                                                   |
 | `doctor`    | SDK version, font cache, shell (`--shell`)                                                                                                                                                                                                                                                                                                       |
 | `init`      | write `shell.dart` (`--shell`)                                                                                                                                                                                                                                                                                                                   |
 | `shot`      | render the named preview files, or one `--widget`, into a new run (`--widget`/`--import`/`--size`, `--settle`, `--shell`, `--tap`/`--enter`/`--press`/`--hover`/`--focus`, `--capture`/`--viewport`, `--keyboard`/`--keyboard-tint`, `--network-image`, `--platform`, `--pixel-ratio`, `--safe-area`, `--brightness`/`--text-scale`, `--locale`) |

@@ -17,14 +17,16 @@ class DiffCommand(final ShutterContext context) extends Command<int> {
         negatable: false,
         help:
             'Also write an image marking the differing pixels in red for '
-            'each changed entry, under .dart_tool/shutter/diffs/.',
+            'each entry with both images whose pixels differ, under '
+            '.dart_tool/shutter/diffs/.',
       )
       ..addFlag(
         'composite',
         negatable: false,
         help:
-            'Also write one image per changed entry holding its before, '
-            'diff and after panels, to attach on its own.',
+            'Also write one image per entry whose pixels differ or that has '
+            'an image on one side only, holding its before, diff and after '
+            'panels.',
       )
       ..addOption(
         'direction',

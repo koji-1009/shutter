@@ -30,16 +30,15 @@ Shutter turns a code change into images: it renders the project's previews to PN
 
 ## What shutter shoots
 
-Shutter renders widgets to PNG and compares two runs, so a visual change can be shown as before and after images.
 The subjects are the widgets of the preview files you name: a preview file imports any widget of the app (it needs no annotation of its own) and returns it from a function annotated with Flutter's `@Preview`.
 `@Preview` describes one widget with its wrapper, theme, size, brightness, text scale, and localizations.
-The Flutter Widget Previewer (`flutter widget-preview start`) mounts it the same way, and shutter renders it to PNG.
+The Flutter Widget Previewer (`flutter widget-preview start`) mounts it the same way.
 
 * `shot <preview-file>...`: the previews in the named files.
 * `shot --widget '<expression>'`: one Dart expression of type `Widget`, with `--import` for the files under `lib/` or `package:` URIs it needs and `--size` for the size it is shot at, for a look without writing a preview file.
 * `semantics`: the same subjects, drawn as their semantics tree, what assistive technology reads (see The semantics tree).
 
-Every comparison is between two runs you made, the before and after of one change, and its images are files under `.dart_tool/shutter/`, ready to attach.
+Every comparison is between two runs you made; its images are files under `.dart_tool/shutter/`.
 
 ## Where previews come from
 
@@ -67,7 +66,6 @@ Widget notificationTile() => const Material(
 ```
 
 `Size(360, double.infinity)` shoots the tile 360 wide at the height it takes in a list, and the `Material` paints the surface it sits on.
-Preview files stay in the project: the same subjects are shot before and after a change, and the previewer draws them too.
 `shot` shoots only the files it is given.
 A path is relative to the working directory (or absolute); a named file without a `@Preview` stops the shot with exit 66.
 
@@ -371,7 +369,7 @@ When Flutter ships a capture command in the previewer itself, it replaces v1 wit
 `shot` prints the run directory as `run:`; `diff` accepts a run's directory, its id, `latest` for the newest run, or `latest~N` for the run N before it.
 `latest` counts runs in id order (time, then suffix) and skips a run still being shot, whose `manifest.json` is not written yet.
 
-`.dart_tool/shutter/` is ignored by git with the rest of `.dart_tool/`; outside it, shutter writes only the shell `shutter init` writes, and the `flutter test` it runs writes `build/` as any test run does.
+`.dart_tool/shutter/` is ignored by git with the rest of `.dart_tool/`; outside it, shutter writes only the shell `shutter init` writes, and the `flutter test` it runs writes `build/`.
 Runs, diff images, and downloaded google_fonts accumulate there until you delete it; `flutter clean` deletes it with `.dart_tool/`.
 `shutter prune --keep <n>` deletes every run but the newest n, counted as `latest` counts them, whoever shot them; `--keep 0` deletes them all.
 A run still being shot, whose `manifest.json` is not written yet, is left as it is, and diff images and fonts are not touched.
@@ -398,7 +396,7 @@ Renaming a function, moving it to another file, or inserting an annotation befor
 An error is part of what was shot: the same error with the same image on both sides is `unchanged`, and every entry carries its shot's `error` and `at`.
 An entry carries the size of its after shot (the before shot for `removed`); a `changed` entry whose size changed also carries `before_size`.
 Byte-identical PNGs are unchanged; otherwise pixels are compared as exact RGBA on the union of both canvases, and `diff_ratio` records the share that differs.
-Each entry points at its `before` / `after` PNGs inside the two run directories; without `--images` or `--composite`, no image is copied and nothing is written.
+Each entry points at its `before` / `after` PNGs inside the two run directories; without `--images` or `--composite`, nothing is written.
 With `--images`, each `changed` entry with both images and a differing pixel also gets `<id>.png` in `.dart_tool/shutter/diffs/<diff-id>/`: the before image faded, differing pixels in red.
 With `--composite`, each entry that has something to show also gets `<id>-composite.png` there: the before, diff and after panels on the union canvas, each under its caption, as one image to attach on its own.
 The entry points at it as `composite`; both flags together write both files.

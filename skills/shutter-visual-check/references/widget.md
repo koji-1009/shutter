@@ -1,7 +1,6 @@
 ## Widget
 
 For a quick look that does not need to be kept, pass the widget on the command line, naming any project files it comes from with `--import`.
-It answers "how does this render here" before a call site exists: a widget of a package the project depends on but you have never used, a screen through the project's shell, an API you are about to reach for.
 
 ```bash
 shutter shot --widget 'PrimaryButton(label: "OK")' --import lib/ui/button.dart --size 200x56

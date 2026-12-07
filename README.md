@@ -6,8 +6,7 @@
 [![codecov](https://codecov.io/gh/koji-1009/shutter/branch/main/graph/badge.svg)](https://codecov.io/gh/koji-1009/shutter)
 
 Shutter turns the code diff of a Flutter pull request into images: each widget the change touches, rendered before and after the edit, with the pixels that differ marked.
-The images go into the pull request beside the code, and the change is reviewed in both.
-They are rendered in `flutter test` from the project's `@Preview` functions, for anything from a single button to a whole screen.
+They are rendered in `flutter test` from the project's `@Preview` functions.
 
 | before                                                              | after                                                             | `diff --images`                                                   |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -17,8 +16,7 @@ The article [Before-and-After Images for Flutter UI Changes, Without Launching t
 
 ## What the agent does
 
-The agent learns shutter from its playbook: `shutter agent` prints it from the installed binary, and the package's skill holds the same text, split into the same topics.
-Following it, the agent:
+The agent follows the playbook that `shutter agent` prints, which the package's skill also holds:
 
 1. picks the previews that show what the ticket changes, and writes a preview file for a widget that has none;
 2. shoots them before the edit and after it, in each pattern you named;
@@ -26,7 +24,6 @@ Following it, the agent:
 4. attaches the images that show the change to the pull request.
 
 A widget that overflows, throws in `build`, or fails to load an image comes back as an `error` shot naming the `lib/` line behind it, with the overflow stripes still in the PNG.
-The preview files stay in the project: the next ticket is shot against the same subjects, and the Flutter Widget Previewer shows them too.
 
 ## Install
 
@@ -37,14 +34,14 @@ dart install shutter
 The project needs Flutter 3.47+ (Dart 3.13+) and `flutter_test` in `dev_dependencies`, and gains no dependency on shutter.
 Shutter finds the Flutter SDK through `FLUTTER_ROOT`, or through `flutter` on `PATH` (a version manager's shim included).
 
-The package's [agent skill](https://dart.dev/tools/pub/package-skills), `shutter-visual-check`, tells the agent when to reach for shutter:
+The package's [agent skill](https://dart.dev/tools/pub/package-skills), `shutter-visual-check`:
 
 ```bash
 dart run skills@ add koji-1009/shutter    # from the repository; the project gains no dependency
 ```
 
 A project that lists shutter in `dev_dependencies` gets it with `dart run skills@ get` instead.
-In a project without the skill, the request can say so itself: "Use shutter; run `shutter agent` first."
+Without the skill, ask: "Use shutter; run `shutter agent` first."
 
 ## Run it yourself
 

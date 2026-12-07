@@ -26,9 +26,7 @@ CommandRunner<int> buildCommandRunner([ShutterContext? context]) {
     ..addCommand(
       TextCommand(
         name: 'agent',
-        description:
-            'Print the playbook for AI agents; `agent <topic>...` prints '
-            'those topics, `agent all` the whole playbook.',
+        description: 'Print the playbook for AI agents, or the topics named.',
         text: agentText,
         part: 'topic',
       ),
@@ -37,8 +35,7 @@ CommandRunner<int> buildCommandRunner([ShutterContext? context]) {
       TextCommand(
         name: 'manual',
         description:
-            'List the sections of the reference; `manual <section>...` '
-            'prints those sections, `manual all` the whole reference.',
+            'List the sections of the reference, or print those named.',
         text: manualText,
         part: 'section',
       ),
@@ -79,8 +76,5 @@ class _ShutterRunner extends CommandRunner<int> {
   }
 
   @override
-  String get usageFooter =>
-      '\nAI agents: run `shutter agent` first — it is the playbook, and names '
-      'the topics to print for more. `shutter manual` lists the sections of '
-      'the reference.';
+  String get usageFooter => '\nAI agents: run `shutter agent` first.';
 }

@@ -5,9 +5,7 @@ description: Before and after images of a Flutter UI change, for its pull reques
 
 # shutter — agent playbook
 
-Shutter turns your code change into images for its pull request: it renders the previews you name to PNG before and after your edit, and compares the two runs.
-The user reviews those images beside the code diff, so they are part of what you deliver.
-You choose what to shoot, check every image against the request, and attach the images to the pull request.
+Shutter turns a change in code into a change in images: it renders the previews you name to PNG before and after the change, and compares the two runs.
 
 1. First time: `dart install shutter && shutter doctor`. Without a preview dir (`lib/preview/`, or `lib/src/preview/` in a package) or `shell.dart`, run `shutter init` ([`shell`](references/shell.md)).
 2. Choose the subjects: the preview files that already show the widget the change touches (any file under `lib/` with `@Preview` functions), and the screens that contain it when the change can move their layout. Write a preview file for a widget without one (below).
@@ -47,7 +45,7 @@ Each topic is a file of this skill:
 
 * [`patterns`](references/patterns.md): several widths, light and dark, text scale, a locale, iOS, a device's pixel ratio or safe area.
 * [`states`](references/states.md): a pressed, hovered, focused, opened, or typed-into state; menus, dialogs, the on-screen keyboard.
-* [`refactor`](references/refactor.md): a refactor or an upgrade that should change nothing on screen; shooting every preview and reporting the few that changed.
+* [`refactor`](references/refactor.md): a refactor or an upgrade that should change nothing on screen.
 * [`widget`](references/widget.md): one widget on the command line, without a preview file.
 * [`shell`](references/shell.md): the app's theme, router, and providers around every shot; a shell for one task.
 * [`network`](references/network.md): `Image.network`, served from a file fetched beforehand.

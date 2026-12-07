@@ -12,7 +12,7 @@ import 'shot.dart';
 
 /// The sheets [diff] writes, as `shutter diff --composite`: one image per
 /// entry that has something to show, holding its before, diff, and after
-/// panels, to attach on its own.
+/// panels.
 final class const DiffComposite({
   /// How the three panels are laid out.
   final CompositeDirection direction = CompositeDirection.auto,

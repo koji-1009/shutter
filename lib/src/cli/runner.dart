@@ -26,7 +26,8 @@ CommandRunner<int> buildCommandRunner([ShutterContext? context]) {
     ..addCommand(
       TextCommand(
         name: 'agent',
-        description: 'Print the playbook for AI agents, or the topics named.',
+        description:
+            "Print the playbook's core for AI agents, or the topics named.",
         text: agentText,
         part: 'topic',
       ),
@@ -52,7 +53,7 @@ class _ShutterRunner extends CommandRunner<int> {
   _ShutterRunner()
     : super(
         'shutter',
-        'Turn the code diff of a Flutter change into before and after images.',
+        'Turn a change in Flutter code into before and after images.',
       );
 
   @override

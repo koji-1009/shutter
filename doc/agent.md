@@ -9,8 +9,6 @@ Shutter turns a change in code into a change in images: it renders the previews 
 5. `shutter shot <preview-file>...` on the code after the change, with the same options: the after run.
 6. `shutter diff latest~1 latest --composite` when the two shots are the last two runs; otherwise `shutter diff <before-run> <after-run> --composite`, with the `run:` directories the two shots printed. Exit 1 means differences, not a failure.
 7. Open the images of every entry that is not `unchanged` and check them against the request. `unchanged` on something you edited means the edit did not reach the shot. A setup line in the diff (`shell:`, `platform:`, ...) means the two runs differ in it, and every image may differ for that reason alone.
-8. The images are files under `.dart_tool/shutter/`.
-
 Runs accumulate under `.dart_tool/shutter/runs/`; `shutter prune --keep <n>` deletes every run but the newest n.
 
 A preview file imports the widget and returns it from a function annotated with Flutter's `@Preview`; the widget itself needs no annotation:
@@ -71,7 +69,7 @@ Widget settings() => const SettingsPage(user: null);
 ```
 
 What only an option sets takes one run per pattern, before and after; diff each pair by the `run:` directories they printed.
-`diff --title '<pattern>'` writes the pattern above every `composite` of that diff.
+`--title '<pattern>'` beside `--composite` writes the pattern above every `composite` of that diff.
 
 * For an app that ships on iOS, or a change to iOS-only code, pass `--platform ios`: the theme, the back button, page transitions, adaptive widgets, and the app's own `defaultTargetPlatform` checks then draw as on an iPhone.
 * Shots are drawn at a device pixel ratio of 2. For the device a screen is laid out for, pass its ratio, `--pixel-ratio 3` for an iPhone: an `AssetImage` then picks that ratio's variant. The PNG is the shot's `size` times the ratio.
@@ -107,11 +105,11 @@ For a refactor, a dependency upgrade, or any change that should leave the screen
 
 * Name every file under `lib/` with previews, those annotated with a `MultiPreview` subclass included.
 * Shoot them all in one before run and one after run.
-* Report the count from `summary:`.
+* Report `summary:`.
 
 ## Widget
 
-For a quick look that does not need to be kept, pass the widget on the command line, naming any project files it comes from with `--import`.
+Pass the widget on the command line, naming any project files it comes from with `--import`.
 
 ```bash
 shutter shot --widget 'PrimaryButton(label: "OK")' --import lib/ui/button.dart --size 200x56

@@ -21,7 +21,7 @@ Widget settings() => const SettingsPage(user: null);
 ```
 
 What only an option sets takes one run per pattern, before and after; diff each pair by the `run:` directories they printed.
-`diff --title '<pattern>'` writes the pattern above every `composite` of that diff.
+`--title '<pattern>'` beside `--composite` writes the pattern above every `composite` of that diff.
 
 * For an app that ships on iOS, or a change to iOS-only code, pass `--platform ios`: the theme, the back button, page transitions, adaptive widgets, and the app's own `defaultTargetPlatform` checks then draw as on an iPhone.
 * Shots are drawn at a device pixel ratio of 2. For the device a screen is laid out for, pass its ratio, `--pixel-ratio 3` for an iPhone: an `AssetImage` then picks that ratio's variant. The PNG is the shot's `size` times the ratio.

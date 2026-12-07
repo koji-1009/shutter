@@ -32,7 +32,6 @@ Shutter turns a code change into images: it renders the project's previews to PN
 
 The subjects are the widgets of the preview files you name: a preview file imports any widget of the app (it needs no annotation of its own) and returns it from a function annotated with Flutter's `@Preview`.
 `@Preview` describes one widget with its wrapper, theme, size, brightness, text scale, and localizations.
-The Flutter Widget Previewer (`flutter widget-preview start`) mounts it the same way.
 
 * `shot <preview-file>...`: the previews in the named files.
 * `shot --widget '<expression>'`: one Dart expression of type `Widget`, with `--import` for the files under `lib/` or `package:` URIs it needs and `--size` for the size it is shot at, for a look without writing a preview file.
@@ -224,7 +223,6 @@ The same holds for ink: a press, hover, or focus is drawn on the nearest `Materi
 The project's shell replaces the default one entirely, so it decides what surrounds every shot: a Material surface (what `shutter init` writes, and what widgets such as `ListTile` or `TextField` need), a `CupertinoApp`, or a `WidgetsApp` with the app's own design system.
 Shutter adds no design library to a shell without one.
 
-`<preview dir>/shell.dart` is the default.
 A shell made for one task goes under `.dart_tool/`: `shutter init --shell .dart_tool/shutter/shell.dart` writes it there, `shutter shot --shell .dart_tool/shutter/shell.dart` shoots with it, and `shutter doctor --shell` checks it.
 `--shell` takes any path; a shell outside `lib/` is imported by its file URI, so it imports the app with `package:` URIs.
 Each run records its shell file in `manifest.json`, with the sha256 of its bytes (not of the files it imports).
@@ -398,7 +396,7 @@ An entry carries the size of its after shot (the before shot for `removed`); a `
 Byte-identical PNGs are unchanged; otherwise pixels are compared as exact RGBA on the union of both canvases, and `diff_ratio` records the share that differs.
 Each entry points at its `before` / `after` PNGs inside the two run directories; without `--images` or `--composite`, nothing is written.
 With `--images`, each `changed` entry with both images and a differing pixel also gets `<id>.png` in `.dart_tool/shutter/diffs/<diff-id>/`: the before image faded, differing pixels in red.
-With `--composite`, each entry that has something to show also gets `<id>-composite.png` there: the before, diff and after panels on the union canvas, each under its caption, as one image to attach on its own.
+With `--composite`, each entry that has something to show also gets `<id>-composite.png` there: the before, diff and after panels on the union canvas, each under its caption.
 The entry points at it as `composite`; both flags together write both files.
 `--direction horizontal` puts the three panels side by side, `vertical` stacks them, and the default `auto` puts a portrait shot side by side and a landscape one stacked, so that all three panels stay in one view whatever the subject's shape.
 An entry with an image on one side only — a shot the code no longer renders, or one whose id the edit changed — gets a sheet too, with the absent panel left as background and the diff panel all red.

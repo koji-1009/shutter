@@ -14,8 +14,6 @@ Shutter turns a change in code into a change in images: it renders the previews 
 5. `shutter shot <preview-file>...` on the code after the change, with the same options: the after run.
 6. `shutter diff latest~1 latest --composite` when the two shots are the last two runs; otherwise `shutter diff <before-run> <after-run> --composite`, with the `run:` directories the two shots printed. Exit 1 means differences, not a failure.
 7. Open the images of every entry that is not `unchanged` and check them against the request. `unchanged` on something you edited means the edit did not reach the shot. A setup line in the diff (`shell:`, `platform:`, ...) means the two runs differ in it, and every image may differ for that reason alone.
-8. The images are files under `.dart_tool/shutter/`.
-
 Runs accumulate under `.dart_tool/shutter/runs/`; `shutter prune --keep <n>` deletes every run but the newest n.
 
 A preview file imports the widget and returns it from a function annotated with Flutter's `@Preview`; the widget itself needs no annotation:

@@ -1,6 +1,6 @@
 ## Widget
 
-For a quick look that does not need to be kept, pass the widget on the command line, naming any project files it comes from with `--import`.
+Pass the widget on the command line, naming any project files it comes from with `--import`.
 
 ```bash
 shutter shot --widget 'PrimaryButton(label: "OK")' --import lib/ui/button.dart --size 200x56

@@ -8,11 +8,12 @@ The playbook and the manual, printed by topic.
 * `shutter manual` prints an index of its sections, `shutter manual <section>...` the sections named, and `shutter manual all` the whole manual.
 * For either command, a name that is not one of its topics or sections, or `all` with another name, is a usage error; `shutter help agent` and `shutter help manual` list the names.
 * The `shutter-visual-check` skill holds the playbook itself, split the same way: `SKILL.md` is its core, and `references/<topic>.md` each topic.
-* The playbook gains the `patterns` topic (one `MultiPreview` for what a `Preview` sets, one pair of runs per option otherwise) and the `refactor` topic.
+* The `patterns` topic (one `MultiPreview` for what a `Preview` sets, one pair of runs per option otherwise) and the `refactor` topic are new.
 * The playbook's steps pass `--composite` to `diff`.
+* The package description and `shutter --help` describe shutter as turning a change in Flutter code into images, and the footer of `shutter --help` points AI agents to `shutter agent`.
 * The README keeps what shutter does, what the agent does, how to install and run it, the Dart library, and its limits; the preview file example, the YAML output, the commands, the exit codes, and the experimental features are in `shutter manual where-previews-come-from`, `output`, `commands`, `exit-codes`, and `experimental`.
 * The manual and `shutter diff --images`'s help say the marked image is written only for an entry with both images whose pixels differ.
-* `shutter diff --composite`'s help includes `added` and `removed` entries among those that get a sheet.
+* `shutter diff --composite`'s help says which entries get a sheet: those whose pixels differ, or that have an image on one side only.
 
 ## 1.4.3
 

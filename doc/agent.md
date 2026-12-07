@@ -9,7 +9,7 @@ Shutter turns a change in code into a change in images: it renders the previews 
 5. `shutter shot <preview-file>...` on the code after the change, with the same options: the after run.
 6. `shutter diff latest~1 latest --composite` when the two shots are the last two runs; otherwise `shutter diff <before-run> <after-run> --composite`, with the `run:` directories the two shots printed. Exit 1 means differences, not a failure.
 7. Open the images of every entry that is not `unchanged` and check them against the request. `unchanged` on something you edited means the edit did not reach the shot. A setup line in the diff (`shell:`, `platform:`, ...) means the two runs differ in it, and every image may differ for that reason alone.
-8. The images are files under `.dart_tool/shutter/`: attach the ones that show the change.
+8. The images are files under `.dart_tool/shutter/`.
 
 Runs accumulate under `.dart_tool/shutter/runs/`; `shutter prune --keep <n>` deletes every run but the newest n.
 
@@ -50,8 +50,6 @@ Widget settingsSignedOut() => const SettingsPage(user: null);
 
 ## Patterns
 
-A pattern the user names, such as phone and tablet widths or light and dark, is shot in both runs, and each one adds its images to the pull request.
-
 What a `Preview` sets (`size`, `brightness`, `textScaleFactor`, `localizations`) is shot in one run: a `MultiPreview` subclass lists one `Preview` per pattern, and one annotation on a preview function shoots them all, each with its own name and id.
 
 ```dart
@@ -72,15 +70,14 @@ final class ScreenPreview extends MultiPreview {
 Widget settings() => const SettingsPage(user: null);
 ```
 
-What only an option sets takes one run per pattern, before and after; diff each pair by the `run:` directories they printed, not by `latest~N`.
+What only an option sets takes one run per pattern, before and after; diff each pair by the `run:` directories they printed.
 `diff --title '<pattern>'` writes the pattern above every `composite` of that diff.
 
 * For an app that ships on iOS, or a change to iOS-only code, pass `--platform ios`: the theme, the back button, page transitions, adaptive widgets, and the app's own `defaultTargetPlatform` checks then draw as on an iPhone.
 * Shots are drawn at a device pixel ratio of 2. For the device a screen is laid out for, pass its ratio, `--pixel-ratio 3` for an iPhone: an `AssetImage` then picks that ratio's variant. The PNG is the shot's `size` times the ratio.
 * Shots are laid out without a safe area. For a screen, pass the device's insets, top and bottom in logical pixels, `--safe-area 59,34` for example (the device's `MediaQuery.viewPaddingOf(context)`): the `AppBar` then grows under the status bar and a `SafeArea` keeps out of the insets as on the device. The status bar and the home indicator are not drawn.
-* `--brightness dark` and `--text-scale 1.3` reach every preview that sets no `brightness` or `textScaleFactor` of its own, and they are the only way to shoot a `--widget` dark or with larger text. A dark shot needs a shell that sets the app's `darkTheme`. The scale multiplies every font size, as iOS does; Android 14 and later scale their own way.
+* `--brightness dark` and `--text-scale 1.3` reach every preview that sets no `brightness` or `textScaleFactor` of its own, and they are the only way to shoot a `--widget` dark or with larger text. A dark shot needs a shell that sets the app's `darkTheme`. The scale multiplies every font size, as iOS does.
 * For an app used in another language, pass `--locale ja-JP` (a language, then an optional script and region): the shell's app widget then resolves its locale from it, if the shell sets the app's `supportedLocales` and `localizationsDelegates`.
-* `diff` prints `platform:`, `pixel_ratio:`, `safe_area:`, `brightness:`, `text_scale:`, or `locale:` when its two runs differ in it: the pair was mixed up across patterns.
 
 ## States
 
@@ -121,7 +118,7 @@ shutter shot --widget 'PrimaryButton(label: "OK")' --import lib/ui/button.dart -
 ```
 
 * `--widget` is any Dart expression of type `Widget`; `--import` is a file under `lib/` (or a `package:` URI) it needs imported, repeatable. `package:flutter/widgets.dart` is always imported, so Material widgets need the Material library the project uses as an `--import` (`package:material_ui/material_ui.dart` or `package:flutter/material.dart`).
-* Only that widget is shot, wrapped in the shell; nothing is written to the project outside `.dart_tool/shutter/`.
+* Only that widget is shot, wrapped in the shell.
 * The generated test is compiled inside the project, so `--import` reaches only what the project's `pubspec.yaml` already resolves.
 * Without `--size` the widget is shot at its own height and its own width up to 800; `--size` fixes both dimensions and stretches the widget to them. `--size 360x`, a width alone, shoots it at the width of the list it sits in and its own height, so wrapped text grows the image as in the app. `--size unbounded` shoots it at its own size with neither dimension bounded, so the image is exactly as large as the widget, however wide; text then wraps only at its own line breaks.
 * The same `--widget` and `--import` give the same shot id in every run, so before and after line up in `diff`.
@@ -129,12 +126,11 @@ shutter shot --widget 'PrimaryButton(label: "OK")' --import lib/ui/button.dart -
 ## Shell
 
 `shell.dart` in the preview dir wraps every shot without its own `wrapper`: set the app's themes, router, and providers there once.
-It replaces shutter's default shell (experimental: the app widget of `material_ui` or `cupertino_ui` when the project depends on one, else the SDK's `MaterialApp`; see `shutter manual experimental`), so it decides what surrounds every shot: keep a `Material` around the child for Material widgets, use `CupertinoApp` for a Cupertino app, or `WidgetsApp` for an app with its own design system.
+It replaces shutter's default shell (experimental; `shutter manual experimental`), so it decides what surrounds every shot: keep a `Material` around the child for Material widgets, use `CupertinoApp` for a Cupertino app, or `WidgetsApp` for an app with its own design system.
 `shutter init` writes one against the design package the project depends on, with the app's `theme` (and, for a Material app, `darkTheme`) left for you to fill in.
 A preview with `wrapper:` is not wrapped in `shell()`; call `shell()` inside the wrapper when it needs the app's ambient.
 Text a widget paints itself, such as a `Slider`'s value indicator, falls back to the host's fonts only under the shell's theme or `theme:`; under any other `Theme`, such as one in `wrapper:` or the preview function, a Japanese label renders as boxes.
-A shell for the task at hand alone goes under `.dart_tool/` (`shutter init --shell .dart_tool/shutter/shell.dart`, importing the app with `package:` URIs); pass the same `--shell` to every `shot` of the task.
-`shot` prints the shell it used as `shell:` (`default` when there was none).
+A shell for the task at hand alone goes under `.dart_tool/` (`shutter init --shell .dart_tool/shutter/shell.dart`, importing the app with `package:` URIs), named with `--shell`.
 
 ## Network
 

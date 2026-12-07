@@ -5,7 +5,7 @@
 [![CI](https://github.com/koji-1009/shutter/actions/workflows/analyze.yml/badge.svg)](https://github.com/koji-1009/shutter/actions/workflows/analyze.yml)
 [![codecov](https://codecov.io/gh/koji-1009/shutter/branch/main/graph/badge.svg)](https://codecov.io/gh/koji-1009/shutter)
 
-Shutter turns the code diff of a Flutter pull request into images: each widget the change touches, rendered before and after the edit, with the pixels that differ marked.
+Shutter turns a change in Flutter code into a change in images: the previews you name, rendered before and after the edit, with the pixels that differ marked.
 They are rendered in `flutter test` from the project's `@Preview` functions.
 
 | before                                                              | after                                                             | `diff --images`                                                   |
@@ -18,10 +18,9 @@ The article [Before-and-After Images for Flutter UI Changes, Without Launching t
 
 The agent follows the playbook that `shutter agent` prints, which the package's skill also holds:
 
-1. picks the previews that show what the ticket changes, and writes a preview file for a widget that has none;
+1. picks the previews that show what the change touches, and writes a preview file for a widget that has none;
 2. shoots them before the edit and after it, in each pattern you named;
-3. compares the two runs and checks every changed image against the ticket;
-4. attaches the images that show the change to the pull request.
+3. compares the two runs and checks every changed image against the request.
 
 A widget that overflows, throws in `build`, or fails to load an image comes back as an `error` shot naming the `lib/` line behind it, with the overflow stripes still in the PNG.
 
@@ -52,7 +51,7 @@ shutter diff latest~1 latest --composite
 ```
 
 `shot` takes any file under `lib/` with `@Preview` functions, and both commands print YAML that names every image by its path.
-`shutter manual` lists the sections of the reference, the same text as [doc/manual.md](doc/manual.md): preview files, the shell, every option, the report, and exit codes.
+`shutter manual` lists the sections of the reference ([doc/manual.md](doc/manual.md)): preview files, the shell, every option, the report, and exit codes.
 
 ## From Dart
 

@@ -1,6 +1,6 @@
 ---
 name: shutter-visual-check
-description: Before and after images of a Flutter UI change, for its pull request, made with the shutter CLI. Use when the user asks for the shutter diff or for images of a change, and when a change affects how a Flutter widget or screen looks (layout, text, colour, theme, a new screen or state) or what TalkBack or VoiceOver read.
+description: Before and after images of a Flutter UI change, made with the shutter CLI. Use when the user asks for the shutter diff or for images of a change, and when a change affects how a Flutter widget or screen looks (layout, text, colour, theme, a new screen or state) or what TalkBack or VoiceOver read.
 ---
 
 # shutter — agent playbook
@@ -14,7 +14,7 @@ Shutter turns a change in code into a change in images: it renders the previews 
 5. `shutter shot <preview-file>...` on the code after the change, with the same options: the after run.
 6. `shutter diff latest~1 latest --composite` when the two shots are the last two runs; otherwise `shutter diff <before-run> <after-run> --composite`, with the `run:` directories the two shots printed. Exit 1 means differences, not a failure.
 7. Open the images of every entry that is not `unchanged` and check them against the request. `unchanged` on something you edited means the edit did not reach the shot. A setup line in the diff (`shell:`, `platform:`, ...) means the two runs differ in it, and every image may differ for that reason alone.
-8. The images are files under `.dart_tool/shutter/`: attach the ones that show the change.
+8. The images are files under `.dart_tool/shutter/`.
 
 Runs accumulate under `.dart_tool/shutter/runs/`; `shutter prune --keep <n>` deletes every run but the newest n.
 

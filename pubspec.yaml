@@ -1,6 +1,6 @@
 name: shutter
 description: >-
-  Turns the code diff of a Flutter pull request into before and after images of the widgets it changes, rendered from the project's @Preview functions in flutter test.
+  Turns a change in Flutter code into a change in images: the project's @Preview functions rendered before and after in flutter test, compared pixel by pixel.
 version: 1.4.3
 repository: https://github.com/koji-1009/shutter
 issue_tracker: https://github.com/koji-1009/shutter/issues

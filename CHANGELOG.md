@@ -8,10 +8,10 @@ The playbook and the manual, printed by topic.
 * `shutter manual` prints an index of its sections, `shutter manual <section>...` the sections named, and `shutter manual all` the whole manual.
 * For either command, a name that is not one of its topics or sections, or `all` with another name, is a usage error; `shutter help agent` and `shutter help manual` list the names.
 * The `shutter-visual-check` skill holds the playbook itself, split the same way: `SKILL.md` is its core, and `references/<topic>.md` each topic.
-* The playbook gains the `patterns` topic (one `MultiPreview` for what a `Preview` sets, one pair of runs per option otherwise) and the `refactor` topic, and its steps diff with `--composite`.
-* The README keeps what shutter does, how to install it, and its limits; the preview file example, the YAML output, the commands, the exit codes, and the experimental features are in `shutter manual where-previews-come-from`, `output`, `commands`, `exit-codes`, and `experimental`.
-* The README, the package description, `shutter --help`, the playbook, the manual, and the skill's description describe shutter as turning a change in code into before and after images.
-* The manual names what shutter writes outside `.dart_tool/shutter/` (the shell `shutter init` writes, and `build/` from `flutter test`), and `--images` as written only for an entry whose pixels differ.
+* The playbook gains the `patterns` topic (one `MultiPreview` for what a `Preview` sets, one pair of runs per option otherwise) and the `refactor` topic.
+* The playbook's steps pass `--composite` to `diff`.
+* The README keeps what shutter does, what the agent does, how to install and run it, the Dart library, and its limits; the preview file example, the YAML output, the commands, the exit codes, and the experimental features are in `shutter manual where-previews-come-from`, `output`, `commands`, `exit-codes`, and `experimental`.
+* The manual and `shutter diff --images`'s help say the marked image is written only for an entry with both images whose pixels differ.
 * `shutter diff --composite`'s help includes `added` and `removed` entries among those that get a sheet.
 
 ## 1.4.3

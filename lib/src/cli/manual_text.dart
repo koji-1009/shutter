@@ -81,7 +81,7 @@ A path is relative to the working directory (or absolute); a named file without 
 
 ## One widget without a preview file
 
-`--widget` is shot instead of preview files: nothing under `lib/` is scanned, and nothing is written to the project outside `.dart_tool/shutter/`.
+`--widget` is shot instead of preview files: nothing under `lib/` is scanned, and no preview file is written.
 The generated test imports `package:flutter/widgets.dart` and every `--import`, and shoots the expression as a `Preview` named after it, sized by `--size`.
 Without `--size` the widget is shot at its own height and at its own width up to the viewport's (see Drawing model).
 `--size unbounded` lifts that limit too: the widget is laid out with neither dimension bounded and shot at its own size, past the viewport when it is larger (with `--capture screen`, the PNG stops at the viewport).
@@ -224,7 +224,7 @@ The same holds for ink: a press, hover, or focus is drawn on the nearest `Materi
 The project's shell replaces the default one entirely, so it decides what surrounds every shot: a Material surface (what `shutter init` writes, and what widgets such as `ListTile` or `TextField` need), a `CupertinoApp`, or a `WidgetsApp` with the app's own design system.
 Shutter adds no design library to a shell without one.
 
-`<preview dir>/shell.dart` is the default because it is part of the project: every clone and CI shoot with the same ambient.
+`<preview dir>/shell.dart` is the default.
 A shell made for one task goes under `.dart_tool/`: `shutter init --shell .dart_tool/shutter/shell.dart` writes it there, `shutter shot --shell .dart_tool/shutter/shell.dart` shoots with it, and `shutter doctor --shell` checks it.
 `--shell` takes any path; a shell outside `lib/` is imported by its file URI, so it imports the app with `package:` URIs.
 Each run records its shell file in `manifest.json`, with the sha256 of its bytes (not of the files it imports).
@@ -276,7 +276,7 @@ shutter shot lib/preview/profile_preview.dart --network-image https://example.co
 ```
 
 * The URL ends at the last `=`, so a query keeps its own: `'https://example.com/a.png?w=96=test/images/a.png'`. It is matched against the URL the `NetworkImage` requests, as `Uri` compares them.
-* The file is relative to the working directory (or absolute), anywhere on disk.
+* The file is relative to the working directory, or absolute.
 * Repeatable, one per URL. A URL that is not served still fails, so a missed image is an `error` shot naming its URL, never a silent blank.
 * The image is in the shot when an `Image` widget shows it (`Image.network`, or `Image(image: NetworkImage(...))`): `Image` widgets are precached before the capture.
 * Only what `NetworkImage` fetches is served. Another HTTP client asking for a served URL, such as `package:http`, fails.
@@ -369,7 +369,7 @@ When Flutter ships a capture command in the previewer itself, it replaces v1 wit
 `shot` prints the run directory as `run:`; `diff` accepts a run's directory, its id, `latest` for the newest run, or `latest~N` for the run N before it.
 `latest` counts runs in id order (time, then suffix) and skips a run still being shot, whose `manifest.json` is not written yet.
 
-`.dart_tool/shutter/` is ignored by git with the rest of `.dart_tool/`; outside it, shutter writes only the shell `shutter init` writes, and the `flutter test` it runs writes `build/`.
+`.dart_tool/shutter/` is ignored by git with the rest of `.dart_tool/`.
 Runs, diff images, and downloaded google_fonts accumulate there until you delete it; `flutter clean` deletes it with `.dart_tool/`.
 `shutter prune --keep <n>` deletes every run but the newest n, counted as `latest` counts them, whoever shot them; `--keep 0` deletes them all.
 A run still being shot, whose `manifest.json` is not written yet, is left as it is, and diff images and fonts are not touched.

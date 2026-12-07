@@ -16,7 +16,7 @@ The article [Before-and-After Images for Flutter UI Changes, Without Launching t
 
 ## What the agent does
 
-The agent follows the playbook that `shutter agent` prints, which the package's skill also holds:
+The agent follows the playbook that `shutter agent` prints, which the package's skill points to:
 
 1. picks the previews that show what the change touches, and writes a preview file for a widget that has none;
 2. shoots them before the edit and after it, in each pattern you named;

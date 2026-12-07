@@ -18,7 +18,7 @@ Conventions for AI coding agents (Claude Code, Cursor, Codex, etc.) and human co
 * `lib/src/diff/` — pixel comparison and classification. Pure Dart (`package:image`).
 * `lib/src/reporters/` — the YAML output of `shot` and `diff`.
 * `example/` — Flutter app with previews; the e2e tests copy it under `.dart_tool/shutter_e2e/` and shoot it. Each copy keeps its `build/` and `.dart_tool/` from one run to the next, so `flutter test` compiles only what changed; delete the directory to start cold.
-* `skills/shutter-*/SKILL.md` — agent skills shipped with the package ([package skills](https://dart.dev/tools/pub/package-skills)). `shutter-visual-check` is `doc/agent.md` split as `shutter agent` splits it: its `SKILL.md` holds the core and `references/<topic>.md` each topic, with the index's lead line replaced and each topic in the index or named as `shutter agent <topic>` turned into a link to its file. Edit `doc/agent.md` and copy it here. `test/skills_test.dart` checks names, frontmatter, and the copy.
+* `skills/shutter-*/SKILL.md` — agent skills shipped with the package ([package skills](https://dart.dev/tools/pub/package-skills)). They say when to use shutter and defer to `shutter agent`; keep the playbook in `doc/agent.md`, not here. `test/skills_test.dart` checks names and frontmatter.
 * `test/` mirrors `lib/src/`; `test/e2e/` is tagged `e2e` and needs a Flutter SDK.
 
 ## Workflow before every commit
@@ -50,7 +50,7 @@ dart test -P e2e                           # needs Flutter; drives example/
 
 * README, AGENTS, CHANGELOG, and everything under `doc/` are English-only.
 * One markdown bullet or sentence per source line. Don't soft-wrap mid-sentence.
-* README is "back of the box". Operator detail goes to `doc/manual.md` (mirrored as `shutter manual`); the agent walkthrough goes to `doc/agent.md` (mirrored as `shutter agent`). After editing either, run `dart run dapper .` and copy the result into its `*_text.dart` mirror, and `doc/agent.md` into the skill too.
+* README is "back of the box". Operator detail goes to `doc/manual.md` (mirrored as `shutter manual`); the agent walkthrough goes to `doc/agent.md` (mirrored as `shutter agent`). After editing either, run `dart run dapper .` and copy the result into its `*_text.dart` mirror.
 * In `doc/agent.md` and `doc/manual.md`, every `## ` heading outside fenced code starts a section the command prints on its own, and the core lists each one in a bullet that opens with its slug in backticks and a colon; the core uses no `## ` heading of its own.
 * Don't reference `tmp/` paths from tracked files.
 

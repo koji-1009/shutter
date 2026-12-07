@@ -242,9 +242,9 @@ final class const ShotDiffEntry({
 /// the run N before it.
 ///
 /// With [images], an image marking the differing pixels of each entry with
-/// both images whose pixels differ is written; with [composite], a sheet for each entry that has
-/// something to show. Both go into a new directory under
-/// `.dart_tool/shutter/diffs/`.
+/// both images whose pixels differ is written; with [composite], a sheet
+/// for each entry that has something to show. Both go into a new directory
+/// under `.dart_tool/shutter/diffs/`.
 ///
 /// Changes are the result, not an error. Throws a [ShutterException] when
 /// a run is not found, or a [DiffComposite.title] is asked for and there

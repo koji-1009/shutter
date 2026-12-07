@@ -7,7 +7,7 @@ The playbook and the manual, printed by topic.
 * `shutter agent` prints the core of the playbook: its steps, the rules of a preview file, and an index of its topics (`patterns`, `states`, `refactor`, `widget`, `shell`, `network`, `semantics`). `shutter agent <topic>...` prints the topics named, and `shutter agent all` the whole playbook.
 * `shutter manual` prints an index of its sections, `shutter manual <section>...` the sections named, and `shutter manual all` the whole manual.
 * For either command, a name that is not one of its topics or sections, or `all` with another name, is a usage error; `shutter help agent` and `shutter help manual` list the names.
-* The `shutter-visual-check` skill holds the playbook itself, split the same way: `SKILL.md` is its core, and `references/<topic>.md` each topic.
+* The `shutter-visual-check` skill keeps only when to use shutter and that `shutter agent` is the playbook.
 * The `patterns` topic (one `MultiPreview` for what a `Preview` sets, one pair of runs per option otherwise) and the `refactor` topic are new.
 * The playbook's steps pass `--composite` to `diff`.
 * The package description and `shutter --help` describe shutter as turning a change in Flutter code into images, and the footer of `shutter --help` names only `shutter agent`.

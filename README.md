@@ -1,3 +1,5 @@
+![shutter: Turns a change in Flutter code into a change in images.](doc/images/banner.png)
+
 # shutter
 
 [![pub package](https://img.shields.io/pub/v/shutter.svg)](https://pub.dev/packages/shutter)

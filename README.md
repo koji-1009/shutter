@@ -1,7 +1,5 @@
 ![shutter: Turns a change in Flutter code into a change in images.](doc/images/banner.png)
 
-# shutter
-
 [![pub package](https://img.shields.io/pub/v/shutter.svg)](https://pub.dev/packages/shutter)
 [![GitHub license](https://img.shields.io/github/license/koji-1009/shutter)](https://github.com/koji-1009/shutter/blob/main/LICENSE)
 [![CI](https://github.com/koji-1009/shutter/actions/workflows/analyze.yml/badge.svg)](https://github.com/koji-1009/shutter/actions/workflows/analyze.yml)

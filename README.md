@@ -1,4 +1,4 @@
-# shutter
+![shutter: Turns a change in Flutter code into a change in images.](doc/images/banner.png)
 
 [![pub package](https://img.shields.io/pub/v/shutter.svg)](https://pub.dev/packages/shutter)
 [![GitHub license](https://img.shields.io/github/license/koji-1009/shutter)](https://github.com/koji-1009/shutter/blob/main/LICENSE)

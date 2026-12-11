@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+* Update README.
+
 ## 1.5.0
 
 The playbook and the manual, printed by topic.

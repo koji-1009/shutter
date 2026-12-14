@@ -90,20 +90,19 @@ Future<StoredRun> shoot(
     ),
     _ => null,
   };
-  final workingDirectory = context.workingDirectory;
   final imagePaths = {
     for (final MapEntry(key: url, value: file) in networkImages.entries)
-      url: _networkImageFile(url, file, workingDirectory),
+      url: _networkImageFile(context, url, file),
   };
   final project = context.project();
   requireFlutterTest(project);
-  final shellPath = _shell(project, shell, workingDirectory);
+  final shellPath = _shell(context, project, shell);
   final sdk = context.sdk();
   final (paths, widget) = switch (subject) {
     PreviewFiles(:final files) => (
       [
         for (final file in files)
-          _libFile(project, file, workingDirectory, 'preview file'),
+          _libFile(context, project, file, 'preview file'),
       ],
       null,
     ),
@@ -117,7 +116,7 @@ Future<StoredRun> shoot(
             import.startsWith('package:')
                 ? import
                 : project.packageUri(
-                    _libFile(project, import, workingDirectory, 'import'),
+                    _libFile(context, project, import, 'import'),
                   ),
         ],
         size: widgetSize,
@@ -254,8 +253,8 @@ void _checkKeyboard(Keyboard keyboard, {required bool semantics}) {
 }
 
 /// Absolute path of the file served for the `http` or `https` [url],
-/// [file] relative to [workingDirectory], which must exist.
-String _networkImageFile(String url, String file, String workingDirectory) {
+/// [file] resolved by [context], which must exist.
+String _networkImageFile(ShutterContext context, String url, String file) {
   final uri = Uri.tryParse(url);
   if (uri == null ||
       !(uri.isScheme('http') || uri.isScheme('https')) ||
@@ -267,33 +266,33 @@ String _networkImageFile(String url, String file, String workingDirectory) {
   if (file.isEmpty) {
     throw ShutterException.usage('network image $url names no file.');
   }
-  final path = p.normalize(p.join(workingDirectory, file));
+  final path = context.resolve(file);
   if (!File(path).existsSync()) {
     throw ShutterException.noInput('network image file $file does not exist.');
   }
   return path;
 }
 
-/// The shell file to use: [shell], relative to [workingDirectory], which
-/// must exist, else `<preview dir>/shell.dart` when present, else null.
-String? _shell(Project project, String? shell, String workingDirectory) {
+/// The shell file to use: [shell], resolved by [context], which must
+/// exist, else `<preview dir>/shell.dart` when present, else null.
+String? _shell(ShutterContext context, Project project, String? shell) {
   if (shell == null) return project.shellPath;
-  final path = p.normalize(p.join(workingDirectory, shell));
+  final path = context.resolve(shell);
   if (!File(path).existsSync()) {
     throw ShutterException.noInput('shell $shell does not exist.');
   }
   return path;
 }
 
-/// Absolute path of [path], relative to [workingDirectory], which must be
-/// a file under `lib/`. [what] names it in errors.
+/// Absolute path of [path], resolved by [context], which must be a file
+/// under `lib/`. [what] names it in errors.
 String _libFile(
+  ShutterContext context,
   Project project,
   String path,
-  String workingDirectory,
   String what,
 ) {
-  final resolved = p.normalize(p.join(workingDirectory, path));
+  final resolved = context.resolve(path);
   if (!File(resolved).existsSync()) {
     throw ShutterException.noInput('$what $path does not exist.');
   }

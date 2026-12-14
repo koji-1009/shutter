@@ -67,7 +67,7 @@ class InitCommand(final ShutterContext context) extends Command<int> {
   Future<int> run() async {
     final project = context.project();
     final path = switch (argResults!.option('shell')) {
-      final option? => shellOptionPath(option, context.workingDirectory),
+      final option? => context.resolve(option),
       null => p.join(project.previewDir, 'shell.dart'),
     };
     if (File(path).existsSync()) {

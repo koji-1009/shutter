@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import '../engine/engine.dart';
 import '../engine/flutter_test_engine.dart';
 import '../project/flutter_sdk.dart';
@@ -30,6 +32,10 @@ class ShutterContext {
   Project project() => Project.find(workingDirectory);
 
   FlutterSdk sdk() => FlutterSdk.require(environment: environment);
+
+  /// Absolute, normalised path of [path], relative to [workingDirectory]
+  /// unless absolute.
+  String resolve(String path) => p.normalize(p.join(workingDirectory, path));
 }
 
 Engine _flutterTestEngine(FlutterSdk sdk) => FlutterTestEngine(sdk: sdk);

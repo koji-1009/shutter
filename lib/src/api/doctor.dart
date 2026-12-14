@@ -118,9 +118,7 @@ List<DoctorCheck> _projectChecks(ShutterContext context, String? shell) {
   } on ShutterException catch (e) {
     return [DoctorCheck(CheckLevel.fail, e.message)];
   }
-  final given = shell == null
-      ? null
-      : p.normalize(p.join(context.workingDirectory, shell));
+  final given = shell == null ? null : context.resolve(shell);
   return [
     DoctorCheck(CheckLevel.ok, 'project ${project.name} at ${project.root}'),
     if (given != null)

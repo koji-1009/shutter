@@ -1,5 +1,4 @@
 import 'package:args/args.dart';
-import 'package:path/path.dart' as p;
 
 import '../api/shot.dart';
 import '../engine/interaction.dart';
@@ -203,8 +202,3 @@ const targetHelp =
 const shellHelp =
     'Shell file to use instead of <preview dir>/shell.dart; any path, '
     'e.g. .dart_tool/shutter/shell.dart.';
-
-/// Absolute path of the `--shell` [option], relative to
-/// [workingDirectory].
-String shellOptionPath(String option, String workingDirectory) =>
-    p.normalize(p.join(workingDirectory, option));

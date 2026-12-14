@@ -20,20 +20,13 @@ void reportDiff(RunDiff diff, String? dir, IOSink sink) {
   body
     ..writeln('before: ${yamlScalar(diff.before)}')
     ..writeln('after: ${yamlScalar(diff.after)}');
-  // Only when the runs were shot in different shells, which changes
-  // every image without any widget changing.
-  if (diff.beforeShell != diff.afterShell) {
-    body
-      ..writeln('shell:')
-      ..writeln('  before: ${formatShell(diff.beforeShell)}')
-      ..writeln('  after: ${formatShell(diff.afterShell)}');
-  }
-  // Likewise the actions and what was captured: pressing a button, or
-  // capturing the screen, changes the image without the widget changing.
+  // Each field of the setup the runs differ in: a different shell, an
+  // action, or capturing the screen changes the image without the widget
+  // changing.
   final before = setupFields(diff.beforeSetup);
   final after = setupFields(diff.afterSetup);
-  for (var i = 0; i < before.length; i++) {
-    final (key, a, b) = (before[i].key, before[i].value, after[i].value);
+  for (final MapEntry(:key, value: a) in before.entries) {
+    final b = after[key];
     if (a != b) {
       body
         ..writeln('$key:')

@@ -123,8 +123,8 @@ void main() {
       final asked = request.setup;
       expect((asked.screen, asked.viewport), (true, (390.0, 844.0)));
       expect((asked.keyboard, asked.keyboardTint), (336.0, 0xFF9E9E9E));
-      expect(request.networkImages, {
-        'https://example.com/a.png': p.join(root, 'test', 'images', 'a.png'),
+      expect(asked.networkImages.map((url, file) => MapEntry(url, file.path)), {
+        'https://example.com/a.png': 'test/images/a.png',
       });
       expect((asked.platform, asked.semantics), (ShotPlatform.ios, false));
       expect(asked.pixelRatio, 3);
@@ -135,8 +135,7 @@ void main() {
       expect((asked.brightness, asked.textScale), (ShotBrightness.dark, 1.3));
       expect((setup.brightness, setup.textScale), (ShotBrightness.dark, 1.3));
       // Each code in its usual case, joined as a language tag.
-      expect(request.locale, ('zh', 'Hant', 'TW'));
-      expect(setup.locale, 'zh-Hant-TW');
+      expect((asked.locale, setup.locale), ('zh-Hant-TW', 'zh-Hant-TW'));
     },
   );
 
@@ -149,7 +148,7 @@ void main() {
       const WidgetExpression('B()'),
       const ShotOptions(locale: 'iw-BU'),
     );
-    expect(engine.requests.single.locale, ('he', null, 'MM'));
+    expect(engine.requests.single.setup.locale, 'he-MM');
     expect(stored.manifest.setup.locale, 'he-MM');
   });
 
@@ -205,7 +204,7 @@ void main() {
     expect(setup.pixelRatio, defaultPixelRatio);
     expect(setup.safeArea, isNull);
     expect((setup.brightness, setup.textScale), (ShotBrightness.light, 1));
-    expect((request.locale, setup.locale), (null, null));
+    expect(setup.locale, isNull);
 
     final unbounded = FakeEngine(const []);
     await shoot(

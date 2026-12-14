@@ -157,7 +157,7 @@ Widget tile() => const ListTile(title: Text('x'));
       expect(result.exitCode, 2, reason: result.stdout + result.stderr);
       final manifest = RunManifest.read(lastRun(root));
       expect(manifest.shots.single.error, contains('No Material widget'));
-      expect(manifest.shell?.path, '.dart_tool/shutter/shell.dart');
+      expect(manifest.setup.shell?.path, '.dart_tool/shutter/shell.dart');
     },
   );
 

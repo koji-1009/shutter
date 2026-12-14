@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 
 import '../dart_literal.dart';
 import '../fonts/font_cache.dart';
+import '../run/locale_codes.dart';
 import '../run/manifest.dart';
 import '../scan/candidate.dart';
 import 'design.dart';
@@ -140,7 +141,10 @@ String mainSource(List<String> helpers, GeneratorConfig config) {
   final request = config.request;
   final setup = request.setup;
   final project = request.project;
-  final shell = request.shell;
+  final shell = switch (setup.shell) {
+    final shell? => project.absolute(shell.path),
+    null => null,
+  };
   final buffer = StringBuffer(generatedHeader)..writeln();
   if (shell != null) {
     // A shell outside lib/ (say under .dart_tool/) has no package: URI.
@@ -183,10 +187,11 @@ String mainSource(List<String> helpers, GeneratorConfig config) {
   if (setup.keyboardTint case final tint?) {
     buffer.writeln('      keyboardTint: ${colorLiteral(tint)},');
   }
-  if (request.networkImages.isNotEmpty) {
+  if (setup.networkImages.isNotEmpty) {
     buffer.writeln('      networkImages: {');
-    for (final MapEntry(:key, :value) in request.networkImages.entries) {
-      buffer.writeln('        ${dartString(key)}: ${dartString(value)},');
+    for (final MapEntry(:key, :value) in setup.networkImages.entries) {
+      final path = project.absolute(value.path);
+      buffer.writeln('        ${dartString(key)}: ${dartString(path)},');
     }
     buffer.writeln('      },');
   }
@@ -206,7 +211,8 @@ String mainSource(List<String> helpers, GeneratorConfig config) {
   if (setup.textScale != 1) {
     buffer.writeln('      textScale: ${setup.textScale},');
   }
-  if (request.locale case (final language, final script, final country)?) {
+  if (setup.locale case final tag?) {
+    final (language, script, country) = localeCodes(tag);
     final codes = [
       for (final code in [language, script, country])
         code == null ? 'null' : dartString(code),

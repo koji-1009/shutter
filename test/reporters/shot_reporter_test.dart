@@ -136,7 +136,9 @@ shots:
       const RunManifest(
         run: 'r',
         shots: [],
-        shell: (path: '.dart_tool/shutter/shell.dart', sha256: '9a0b'),
+        setup: RunSetup(
+          shell: (path: '.dart_tool/shutter/shell.dart', sha256: '9a0b'),
+        ),
       ),
     );
     expect(loadYaml(text), {

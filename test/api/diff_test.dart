@@ -20,12 +20,11 @@ void main() {
     String id,
     List<Shot> shots, {
     List<int> rgba = const [0, 0, 0, 255],
-    ShellFile? shell,
     RunSetup setup = const RunSetup(),
   }) {
     final dir = p.join(project.runsDir, id);
     Directory(dir).createSync(recursive: true);
-    RunManifest(run: id, shots: shots, shell: shell, setup: setup).write(dir);
+    RunManifest(run: id, shots: shots, setup: setup).write(dir);
     for (final shot in shots) {
       if (shot.png case final name?) {
         File(p.join(dir, name)).writeAsBytesSync(png(2, 2, rgba));
@@ -78,8 +77,8 @@ void main() {
         added,
       ],
       rgba: [255, 255, 255, 255],
-      shell: (path: 'lib/preview/shell.dart', sha256: 'abc'),
       setup: const RunSetup(
+        shell: (path: 'lib/preview/shell.dart', sha256: 'abc'),
         actions: ['tap text:Open'],
         screen: true,
         viewport: (390, 844),

@@ -133,6 +133,9 @@ enum ShotBrightness { light, dark }
 /// records it; the defaults are a run of the preview alone, without
 /// actions.
 class const RunSetup({
+  /// The shell file, or null for the default shell.
+  final ShellFile? shell,
+
   /// Each action performed before the capture, as given (`tap text:Save`).
   final List<String> actions = const [],
 
@@ -178,7 +181,70 @@ class const RunSetup({
   /// The locale reported as the device's, as a language tag (`ja-JP`)
   /// (`--locale`).
   final String? locale,
-});
+}) {
+  /// The setup [json], a manifest, records; a field it omits is the
+  /// default.
+  factory RunSetup.fromJson(Map<String, Object?> json) => RunSetup(
+    shell: _recordedFile(json['shell']),
+    actions: [...?(json['actions'] as List<Object?>?)?.cast<String>()],
+    screen: json['capture'] == 'screen',
+    viewport: switch (json['viewport']) {
+      [final num w, final num h] => (w.toDouble(), h.toDouble()),
+      _ => null,
+    },
+    keyboard: (json['keyboard'] as num?)?.toDouble(),
+    keyboardTint: switch (json['keyboard_tint']) {
+      final String hex => int.parse(hex.substring(1), radix: 16),
+      _ => null,
+    },
+    networkImages: {
+      for (final MapEntry(:key, :value)
+          in ((json['network_images'] as Map<String, Object?>?) ?? {}).entries)
+        key: ?_recordedFile(value),
+    },
+    semantics: json['image'] == 'semantics',
+    platform: switch (json['platform']) {
+      final String name => ShotPlatform.values.byName(name),
+      _ => ShotPlatform.android,
+    },
+    pixelRatio: (json['pixel_ratio'] as num?)?.toDouble() ?? defaultPixelRatio,
+    safeArea: switch (json['safe_area']) {
+      [final num top, final num bottom] => (top.toDouble(), bottom.toDouble()),
+      _ => null,
+    },
+    brightness: switch (json['brightness']) {
+      final String name => ShotBrightness.values.byName(name),
+      _ => ShotBrightness.light,
+    },
+    textScale: (json['text_scale'] as num?)?.toDouble() ?? 1,
+    locale: json['locale'] as String?,
+  );
+
+  /// The manifest fields of the setup, in the manifest's order; a field
+  /// that is the default is omitted.
+  Map<String, Object?> toJson() => {
+    if (semantics) 'image': 'semantics',
+    if (shell case final shell?) 'shell': _recordedFileJson(shell),
+    if (platform != ShotPlatform.android) 'platform': platform.name,
+    if (pixelRatio != defaultPixelRatio) 'pixel_ratio': jsonNumber(pixelRatio),
+    if (safeArea case (final top, final bottom)?)
+      'safe_area': [jsonNumber(top), jsonNumber(bottom)],
+    if (brightness != ShotBrightness.light) 'brightness': brightness.name,
+    if (textScale != 1) 'text_scale': jsonNumber(textScale),
+    'locale': ?locale,
+    if (actions.isNotEmpty) 'actions': actions,
+    if (screen) 'capture': 'screen',
+    if (viewport case (final w, final h)?)
+      'viewport': [jsonNumber(w), jsonNumber(h)],
+    if (keyboard case final keyboard?) 'keyboard': jsonNumber(keyboard),
+    if (keyboardTint case final tint?) 'keyboard_tint': colorHex(tint),
+    if (networkImages.isNotEmpty)
+      'network_images': {
+        for (final MapEntry(:key, :value) in networkImages.entries)
+          key: _recordedFileJson(value),
+      },
+  };
+}
 
 /// [argb] as `#AARRGGBB`.
 String colorHex(int argb) =>
@@ -206,9 +272,6 @@ class const RunManifest({
   required final String run,
   required final List<Shot> shots,
 
-  /// The shell file, or null for the default shell.
-  final ShellFile? shell,
-
   /// What the run did besides rendering; see [RunSetup].
   final RunSetup setup = const RunSetup(),
 }) {
@@ -218,46 +281,7 @@ class const RunManifest({
       for (final shot in json['shots'] as List<Object?>)
         Shot.fromJson(shot as Map<String, Object?>),
     ],
-    shell: _recordedFile(json['shell']),
-    setup: RunSetup(
-      actions: [...?(json['actions'] as List<Object?>?)?.cast<String>()],
-      screen: json['capture'] == 'screen',
-      viewport: switch (json['viewport']) {
-        [final num w, final num h] => (w.toDouble(), h.toDouble()),
-        _ => null,
-      },
-      keyboard: (json['keyboard'] as num?)?.toDouble(),
-      keyboardTint: switch (json['keyboard_tint']) {
-        final String hex => int.parse(hex.substring(1), radix: 16),
-        _ => null,
-      },
-      networkImages: {
-        for (final MapEntry(:key, :value)
-            in ((json['network_images'] as Map<String, Object?>?) ?? {})
-                .entries)
-          key: ?_recordedFile(value),
-      },
-      semantics: json['image'] == 'semantics',
-      platform: switch (json['platform']) {
-        final String name => ShotPlatform.values.byName(name),
-        _ => ShotPlatform.android,
-      },
-      pixelRatio:
-          (json['pixel_ratio'] as num?)?.toDouble() ?? defaultPixelRatio,
-      safeArea: switch (json['safe_area']) {
-        [final num top, final num bottom] => (
-          top.toDouble(),
-          bottom.toDouble(),
-        ),
-        _ => null,
-      },
-      brightness: switch (json['brightness']) {
-        final String name => ShotBrightness.values.byName(name),
-        _ => ShotBrightness.light,
-      },
-      textScale: (json['text_scale'] as num?)?.toDouble() ?? 1,
-      locale: json['locale'] as String?,
-    ),
+    setup: RunSetup.fromJson(json),
   );
 
   /// Reads `<dir>/manifest.json`.
@@ -269,48 +293,11 @@ class const RunManifest({
   /// 0 when every shot is ok, 2 when any is an `error`.
   int get exitCode => shots.any((s) => s.status == ShotStatus.error) ? 2 : 0;
 
-  Map<String, Object?> toJson() {
-    final RunSetup(
-      :actions,
-      :screen,
-      :viewport,
-      :keyboard,
-      :keyboardTint,
-      :networkImages,
-      :semantics,
-      :platform,
-      :pixelRatio,
-      :safeArea,
-      :brightness,
-      :textScale,
-      :locale,
-    ) = setup;
-    return {
-      'run': run,
-      if (semantics) 'image': 'semantics',
-      if (shell case final shell?) 'shell': _recordedFileJson(shell),
-      if (platform != ShotPlatform.android) 'platform': platform.name,
-      if (pixelRatio != defaultPixelRatio)
-        'pixel_ratio': jsonNumber(pixelRatio),
-      if (safeArea case (final top, final bottom)?)
-        'safe_area': [jsonNumber(top), jsonNumber(bottom)],
-      if (brightness != ShotBrightness.light) 'brightness': brightness.name,
-      if (textScale != 1) 'text_scale': jsonNumber(textScale),
-      'locale': ?locale,
-      if (actions.isNotEmpty) 'actions': actions,
-      if (screen) 'capture': 'screen',
-      if (viewport case (final w, final h)?)
-        'viewport': [jsonNumber(w), jsonNumber(h)],
-      if (keyboard != null) 'keyboard': jsonNumber(keyboard),
-      if (keyboardTint != null) 'keyboard_tint': colorHex(keyboardTint),
-      if (networkImages.isNotEmpty)
-        'network_images': {
-          for (final MapEntry(:key, :value) in networkImages.entries)
-            key: _recordedFileJson(value),
-        },
-      'shots': [for (final shot in shots) shot.toJson()],
-    };
-  }
+  Map<String, Object?> toJson() => {
+    'run': run,
+    ...setup.toJson(),
+    'shots': [for (final shot in shots) shot.toJson()],
+  };
 
   /// Writes `<dir>/manifest.json` as indented JSON.
   void write(String dir) => File(

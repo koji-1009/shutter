@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:shutter/src/dart_literal.dart';
 import 'package:shutter/src/engine/design.dart';
 import 'package:shutter/src/engine/engine.dart';
 import 'package:shutter/src/engine/generator.dart';
@@ -53,7 +54,9 @@ GeneratorConfig config(
     runDir: '/runs/r1',
     settleMs: 300,
     widget: widget,
-    shell: shell,
+    setup: RunSetup(
+      shell: shell == null ? null : (path: project.shown(shell), sha256: ''),
+    ),
   ),
   materialFontsDir: '/sdk/fonts',
   design: const DesignSupport(available: [], shell: null),
@@ -146,9 +149,12 @@ void main() {
             safeArea: (59, 34.5),
             brightness: ShotBrightness.dark,
             textScale: 1.3,
+            // A project-relative path is served from the project.
+            networkImages: {
+              r'https://example.com/$a.png': (path: 'test/a.png', sha256: ''),
+            },
+            locale: 'zh-Hant-TW',
           ),
-          networkImages: const {r'https://example.com/$a.png': '/p/a.png'},
-          locale: ('zh', 'Hant', 'TW'),
         ),
         materialFontsDir: '/sdk/fonts',
         design: const DesignSupport(available: [], shell: null),
@@ -170,7 +176,8 @@ void main() {
         '      keyboard: 336.0,\n'
         '      keyboardTint: 0x809E9E9E,\n'
         '      networkImages: {\n'
-        "        'https://example.com/\\\$a.png': '/p/a.png',\n"
+        "        'https://example.com/\\\$a.png': "
+        "${dartString(p.join(project.root, 'test', 'a.png'))},\n"
         '      },\n'
         '      semantics: true,\n'
         '      platform: .iOS,\n'
@@ -202,7 +209,7 @@ void main() {
           libraries: const [],
           runDir: '/runs/r1',
           settleMs: 300,
-          locale: ('ja', null, 'JP'),
+          setup: const RunSetup(locale: 'ja-JP'),
         ),
         materialFontsDir: '/sdk/fonts',
         design: const DesignSupport(available: [], shell: null),

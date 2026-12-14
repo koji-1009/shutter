@@ -48,8 +48,6 @@ RunDiff diffRuns(
     before: before.dir,
     after: after.dir,
     entries: entries,
-    beforeShell: before.manifest.shell,
-    afterShell: after.manifest.shell,
     beforeSetup: before.manifest.setup,
     afterSetup: after.manifest.setup,
   );
@@ -98,33 +96,34 @@ Iterable<(String, Shot?, Shot?)> _pairs(
   }
 }
 
-/// One side of an entry: its shot, and the bytes of the shot's PNG.
-typedef _Side = ({Shot? shot, Uint8List? png});
+/// One side of an entry: its shot, the bytes of the shot's PNG, and its
+/// image, decoded the first time it is needed.
+class _Side(
+  final Shot? shot,
 
-_Side _side(StoredRun run, Shot? shot) => (shot: shot, png: _read(run, shot));
+  /// The bytes of [shot]'s PNG; null when it has none.
+  final Uint8List? png,
+) {
+  late final Rgba? image = switch (png) {
+    final png? => Rgba.decode(png),
+    null => null,
+  };
+}
+
+_Side _side(StoredRun run, Shot? shot) => _Side(shot, _read(run, shot));
 
 DiffEntry _entry(String id, _Side before, _Side after, _Output output) {
-  Rgba? beforeImage;
-  Rgba? afterImage;
-  PixelDiff? pixels;
-  if ((before.png, after.png) case (final a?, final b?)) {
-    if (_sameBytes(a, b)) {
-      // Identical files are identical pixels; skip decoding.
-      pixels = const PixelDiff(differing: 0, total: 0);
-    } else {
-      beforeImage = Rgba.decode(a);
-      afterImage = Rgba.decode(b);
-      pixels = comparePixels(beforeImage, afterImage);
-    }
-  }
+  final pixels = switch ((before.png, after.png)) {
+    // Identical files are identical pixels; skip decoding.
+    (final a?, final b?) when _sameBytes(a, b) => const PixelDiff(
+      differing: 0,
+      total: 0,
+    ),
+    (_?, _?) => comparePixels(before.image!, after.image!),
+    _ => null,
+  };
   final status = _status(before, after, pixels);
-  final (diffPng, compositePng) = output.write(
-    id,
-    before,
-    after,
-    decoded: (beforeImage, afterImage),
-    pixels: pixels,
-  );
+  final (diffPng, compositePng) = output.write(id, before, after, pixels);
   final (beforeShot, afterShot) = (before.shot, after.shot);
   return DiffEntry(
     status: status,
@@ -170,29 +169,25 @@ class const _Output({
   /// The title drawn for each sheet, by [CompositeLayout.title].
   required final Map<(int, int), img.Image> titles,
 }) {
-  /// Writes the images of entry [id]. [decoded] holds the before and after
-  /// images when both sides have an image and their bytes differ.
-  /// Returns the file names of the diff image and the sheet written.
+  /// Writes the images of entry [id]. Returns the file names of the diff
+  /// image and the sheet written.
   (String?, String?) write(
     String id,
     _Side before,
-    _Side after, {
-    required (Rgba?, Rgba?) decoded,
-    required PixelDiff? pixels,
-  }) {
+    _Side after,
+    PixelDiff? pixels,
+  ) {
     // What a sheet can show: differing pixels, or an image on one side
     // only. A shot the code no longer has, or no longer renders, is the
-    // change.
+    // change. A one-sided entry has no diff image, only a sheet.
     final oneSided = (before.png == null) != (after.png == null);
     final dir = this.dir;
-    if (dir == null || !(oneSided || (pixels?.differing ?? 0) > 0)) {
+    if (dir == null ||
+        !(oneSided || (pixels?.differing ?? 0) > 0) ||
+        (oneSided && composite == null)) {
       return (null, null);
     }
-    var (beforeImage, afterImage) = decoded;
-    if (oneSided && composite != null) {
-      beforeImage = before.png == null ? null : Rgba.decode(before.png!);
-      afterImage = after.png == null ? null : Rgba.decode(after.png!);
-    }
+    final (beforeImage, afterImage) = (before.image, after.image);
     final marked = diffImage(beforeImage ?? _absent, afterImage ?? _absent);
     String? diffPng;
     String? compositePng;

@@ -214,7 +214,8 @@ void main() {
         '.dart_tool/shutter/shell.dart': '// cached',
       },
     );
-    Future<(String?, ShellFile?)> shoot(List<String> args) async {
+    // The shell the engine is asked to use, as the manifest records it.
+    Future<ShellFile?> shoot(List<String> args) async {
       final engine = FakeEngine(const []);
       final result = await runCli([
         'shot',
@@ -224,30 +225,25 @@ void main() {
       ], fakeContext(root, engine: engine));
       expect(result.exitCode, 0, reason: result.stderr);
       final run = (loadYaml(result.stdout) as YamlMap)['run'] as String;
-      return (engine.requests.single.shell, RunManifest.read(run).shell);
+      final shell = RunManifest.read(run).setup.shell;
+      expect(engine.requests.single.setup.shell, shell);
+      return shell;
     }
 
-    final cached = p.join(root, '.dart_tool', 'shutter', 'shell.dart');
     expect(await shoot(['--shell', '.dart_tool/shutter/shell.dart']), (
-      cached,
-      (
-        path: '.dart_tool/shutter/shell.dart',
-        sha256: sha256.convert(utf8.encode('// cached')).toString(),
-      ),
+      path: '.dart_tool/shutter/shell.dart',
+      sha256: sha256.convert(utf8.encode('// cached')).toString(),
     ));
     expect(await shoot([]), (
-      p.join(root, 'lib', 'preview', 'shell.dart'),
-      (
-        path: 'lib/preview/shell.dart',
-        sha256: sha256.convert(utf8.encode('// project')).toString(),
-      ),
+      path: 'lib/preview/shell.dart',
+      sha256: sha256.convert(utf8.encode('// project')).toString(),
     ));
     final outside = p.join(tempDir(), 'shell.dart');
     File(outside).writeAsStringSync('');
-    expect((await shoot(['--shell', outside])).$2?.path, outside);
+    expect((await shoot(['--shell', outside]))?.path, outside);
 
     File(p.join(root, 'lib', 'preview', 'shell.dart')).deleteSync();
-    expect(await shoot([]), (null, null));
+    expect(await shoot([]), isNull);
 
     final missing = await runCli([
       'shot',
@@ -302,7 +298,7 @@ void main() {
     final request = engine.requests.single;
     final asked = request.setup;
     expect((asked.brightness, asked.textScale), (ShotBrightness.dark, 1.3));
-    expect(request.locale, ('ja', null, 'JP'));
+    expect(asked.locale, 'ja-JP');
     expect(asked.platform, ShotPlatform.ios);
     expect(asked.pixelRatio, 2.625);
     expect(asked.safeArea, (59.0, 34.5));
@@ -374,7 +370,7 @@ void main() {
       expect(setup.pixelRatio, defaultPixelRatio);
       expect(setup.safeArea, isNull);
       expect((setup.brightness, setup.textScale), (ShotBrightness.light, 1));
-      expect(request.locale, isNull);
+      expect(setup.locale, isNull);
     }
   });
 
@@ -395,12 +391,12 @@ void main() {
     ], fakeContext(root, engine: engine));
     expect(result.exitCode, 0, reason: result.stderr);
     // The URL ends at the last `=`: its query keeps its own.
-    expect(engine.requests.single.networkImages, {
-      'https://example.com/a.png': p.join(root, 'test/images/a.png'),
-      'http://example.com/b?w=2': p.join(root, 'test/images/b.png'),
-    });
     final a = sha256.convert('a'.codeUnits).toString();
     final b = sha256.convert('b'.codeUnits).toString();
+    expect(engine.requests.single.setup.networkImages, {
+      'https://example.com/a.png': (path: 'test/images/a.png', sha256: a),
+      'http://example.com/b?w=2': (path: 'test/images/b.png', sha256: b),
+    });
     final report = loadYaml(result.stdout) as YamlMap;
     expect(report['network_images'], {
       'https://example.com/a.png': {'path': 'test/images/a.png', 'sha256': a},

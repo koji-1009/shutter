@@ -19,24 +19,12 @@ class const CaptureRequest({
   /// The `--widget` expression, shot without a preview file.
   final WidgetShot? widget,
 
-  /// Absolute path of the shell file, or null for the default shell.
-  final String? shell,
-
   /// What the run does to every preview besides rendering it, as the
-  /// run's manifest records it. Its actions, network images, and locale
-  /// are taken in the engine's form from [actions], [networkImages], and
-  /// [locale].
+  /// run's manifest records it. Its actions are taken from [actions].
   final RunSetup setup = const RunSetup(),
 
   /// Performed on every preview before the capture, in order.
   final List<ShotAction> actions = const [],
-
-  /// Absolute path of the file served for each `--network-image` URL.
-  final Map<String, String> networkImages = const {},
-
-  /// The locale reported as the device's: language, script, and country
-  /// codes.
-  final (String, String?, String?)? locale,
 
   /// Told of each render as it starts, each shot as it finishes, and each
   /// font download.

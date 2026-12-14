@@ -47,8 +47,8 @@ ShotDiff shotDiff(
   return ShotDiff(
     before: diff.before,
     after: diff.after,
-    beforeSetup: _setup(diff.beforeShell, diff.beforeSetup),
-    afterSetup: _setup(diff.afterShell, diff.afterSetup),
+    beforeSetup: _setup(diff.beforeSetup),
+    afterSetup: _setup(diff.afterSetup),
     dir: dir,
     entries: [
       for (final entry in diff.entries)
@@ -72,8 +72,8 @@ ShotDiff shotDiff(
   );
 }
 
-ShotSetup _setup(ShellFile? shell, RunSetup setup) => ShotSetup(
-  shell: _file(shell),
+ShotSetup _setup(RunSetup setup) => ShotSetup(
+  shell: _file(setup.shell),
   actions: setup.actions,
   capture: setup.screen
       ? ScreenCapture(viewport: logicalSize(setup.viewport))

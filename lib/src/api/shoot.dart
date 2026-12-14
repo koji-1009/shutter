@@ -11,13 +11,13 @@ import '../engine/widget_shot.dart';
 import '../project/flutter_sdk.dart';
 import '../project/project.dart';
 import '../reporters/format.dart';
+import '../run/locale_codes.dart';
 import '../run/manifest.dart';
 import '../run/run_store.dart';
 import '../run/timestamp_id.dart';
 import '../scan/candidate.dart';
 import '../scan/scanner.dart';
 import '../shutter_exception.dart';
-import 'locale_codes.dart';
 import 'shot.dart';
 
 /// What [shoot] shoots a subject with: the arguments of [shot] besides
@@ -67,8 +67,8 @@ Future<StoredRun> shoot(
   );
   final libraries = await _scan(project, sdk, paths, options.onProgress);
   // Hashed before rendering, so the record is the file that was shot.
-  final shellRecord = shellPath == null ? null : _record(project, shellPath);
   final setup = RunSetup(
+    shell: shellPath == null ? null : _record(project, shellPath),
     actions: [for (final action in options.actions) action.label],
     screen: options.capture is ScreenCapture,
     viewport: checked.viewport,
@@ -84,10 +84,7 @@ Future<StoredRun> shoot(
     safeArea: checked.safeArea,
     brightness: options.brightness,
     textScale: options.textScale,
-    locale: switch (checked.locale) {
-      final codes? => languageTag(codes),
-      null => null,
-    },
+    locale: checked.locale,
   );
   final runDir = createTimestampDir(project.runsDir, context.clock());
   final engine = context.engineFactory(sdk);
@@ -98,30 +95,27 @@ Future<StoredRun> shoot(
       runDir: runDir,
       settleMs: options.settle.inMilliseconds,
       widget: widget,
-      shell: shellPath,
       setup: setup,
       actions: options.actions,
-      networkImages: imagePaths,
-      locale: checked.locale,
       onProgress: options.onProgress,
     ),
   );
   final manifest = RunManifest(
     run: p.basename(runDir),
     shots: [...shots]..sort(Shot.bySource),
-    shell: shellRecord,
     setup: setup,
   )..write(runDir);
   return StoredRun(runDir, manifest);
 }
 
 /// [subject] and [options] checked on their own, before anything is
-/// read: the safe area insets, the locale codes, the viewport, and the
-/// widget's size, in the form the engine takes them. Throws a usage error
-/// for a value out of range, or values that do not go together.
+/// read: the safe area insets, the locale's language tag, the viewport,
+/// and the widget's size, in the form the engine takes them. Throws a
+/// usage error for a value out of range, or values that do not go
+/// together.
 ({
   (double, double)? safeArea,
-  (String, String?, String?)? locale,
+  String? locale,
   (double, double)? viewport,
   (double, double)? widgetSize,
 })
@@ -159,7 +153,7 @@ _check(ShotSubject subject, ShotOptions options) {
       'text scale must be > 0 and finite (got ${formatNumber(textScale)}).',
     );
   }
-  final codes = locale == null ? null : localeCodes(locale);
+  final tag = locale == null ? null : languageTag(localeCodes(locale));
   _checkActions(actions);
   final viewport = switch (capture) {
     ScreenCapture(:final viewport?) => _size(viewport, 'viewport'),
@@ -187,7 +181,7 @@ _check(ShotSubject subject, ShotOptions options) {
   };
   return (
     safeArea: insets,
-    locale: codes,
+    locale: tag,
     viewport: viewport,
     widgetSize: widgetSize,
   );

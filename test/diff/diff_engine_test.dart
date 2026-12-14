@@ -41,8 +41,8 @@ void main() {
       const RunManifest(
         run: 'pressed',
         shots: [],
-        shell: (path: 'lib/preview/shell.dart', sha256: '1f2e'),
         setup: RunSetup(
+          shell: (path: 'lib/preview/shell.dart', sha256: '1f2e'),
           actions: ['press text:OK'],
           screen: true,
           viewport: (390, 844),
@@ -50,8 +50,8 @@ void main() {
       )..write(dir),
     );
     final diff = diffRuns(run('plain', const [], const {}), pressed);
-    expect(diff.beforeShell, isNull);
-    expect(diff.afterShell?.path, 'lib/preview/shell.dart');
+    expect(diff.beforeSetup.shell, isNull);
+    expect(diff.afterSetup.shell?.path, 'lib/preview/shell.dart');
     expect(diff.beforeSetup.actions, isEmpty);
     expect(diff.afterSetup.actions, ['press text:OK']);
     expect(

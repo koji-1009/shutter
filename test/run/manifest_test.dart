@@ -63,12 +63,20 @@ void main() {
     const RunManifest(
       run: 'r',
       shots: [],
-      shell: (path: '.dart_tool/shutter/shell.dart', sha256: 'ab12'),
+      setup: RunSetup(
+        shell: (path: '.dart_tool/shutter/shell.dart', sha256: 'ab12'),
+      ),
     ).write(dir);
     final back = RunManifest.read(dir);
-    expect(back.shell, (path: '.dart_tool/shutter/shell.dart', sha256: 'ab12'));
+    expect(back.setup.shell, (
+      path: '.dart_tool/shutter/shell.dart',
+      sha256: 'ab12',
+    ));
     expect(back.toJson().keys, ['run', 'shell', 'shots']);
-    expect(RunManifest.fromJson(const {'run': 'r', 'shots': []}).shell, isNull);
+    expect(
+      RunManifest.fromJson(const {'run': 'r', 'shots': []}).setup.shell,
+      isNull,
+    );
   });
 
   test('the actions and the capture round-trip; a plain run writes none', () {
@@ -76,7 +84,7 @@ void main() {
     const RunManifest(
       run: 'r',
       shots: [],
-      setup: (
+      setup: RunSetup(
         actions: ['tap text:Open', 'press key:save'],
         screen: true,
         viewport: (390, 844.5),

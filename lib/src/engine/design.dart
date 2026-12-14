@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 
 import '../project/flutter_sdk.dart';
 import '../project/project.dart';
-import 'generator.dart' show generatedHeader;
+import 'generated_source.dart';
 
 /// A design library the generated test can build shells and theme
 /// fallbacks with. The Flutter SDK's own copies are being replaced by the

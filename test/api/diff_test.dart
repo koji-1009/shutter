@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shutter/shutter.dart';
 import 'package:shutter/src/api/compare.dart';
-import 'package:shutter/src/api/diff.dart' show shotDiff;
+import 'package:shutter/src/api/results.dart' show shotDiff;
 import 'package:shutter/src/project/project.dart';
 import 'package:shutter/src/run/manifest.dart';
 import 'package:test/test.dart';
@@ -20,12 +20,11 @@ void main() {
     String id,
     List<Shot> shots, {
     List<int> rgba = const [0, 0, 0, 255],
-    ShellFile? shell,
-    RunSetup setup = plainSetup,
+    RunSetup setup = const RunSetup(),
   }) {
     final dir = p.join(project.runsDir, id);
     Directory(dir).createSync(recursive: true);
-    RunManifest(run: id, shots: shots, shell: shell, setup: setup).write(dir);
+    RunManifest(run: id, shots: shots, setup: setup).write(dir);
     for (final shot in shots) {
       if (shot.png case final name?) {
         File(p.join(dir, name)).writeAsBytesSync(png(2, 2, rgba));
@@ -78,8 +77,8 @@ void main() {
         added,
       ],
       rgba: [255, 255, 255, 255],
-      shell: (path: 'lib/preview/shell.dart', sha256: 'abc'),
-      setup: (
+      setup: const RunSetup(
+        shell: (path: 'lib/preview/shell.dart', sha256: 'abc'),
         actions: ['tap text:Open'],
         screen: true,
         viewport: (390, 844),

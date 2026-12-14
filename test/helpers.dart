@@ -5,8 +5,8 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
-import 'package:shutter/src/cli/context.dart';
 import 'package:shutter/src/cli/io_sinks.dart';
+import 'package:shutter/src/context.dart';
 import 'package:shutter/src/entry_point.dart';
 import 'package:test/test.dart';
 

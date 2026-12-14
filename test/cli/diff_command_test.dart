@@ -126,7 +126,7 @@ void main() {
     expect(result.exitCode, 1, reason: result.stderr);
     final request = engine.requests.single;
     expect(request.libraries, isEmpty);
-    expect(request.shell, isNull);
+    expect(request.setup.shell, isNull);
     final widget = request.widget!;
     expect(widget.source, contains(r"Text('検索フィールド'"));
     // The size the narrowest sheet's captions read at.

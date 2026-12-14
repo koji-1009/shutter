@@ -19,8 +19,7 @@ void reportShots(RunManifest manifest, String dir, IOSink sink) {
   ];
   final body = StringBuffer()
     ..writeln('# shutter ai-report v1')
-    ..writeln('run: ${yamlScalar(dir)}')
-    ..writeln('shell: ${formatShell(manifest.shell)}');
+    ..writeln('run: ${yamlScalar(dir)}');
   writeSetup(body, manifest.setup);
   body
     ..writeln('summary: {error: ${errors.length}, ok: ${oks.length}}')

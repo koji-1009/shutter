@@ -3,9 +3,8 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 
+import '../context.dart';
 import '../engine/design.dart';
-
-import 'context.dart';
 import 'io_sinks.dart';
 import 'shot_options.dart';
 
@@ -67,7 +66,7 @@ class InitCommand(final ShutterContext context) extends Command<int> {
   Future<int> run() async {
     final project = context.project();
     final path = switch (argResults!.option('shell')) {
-      final option? => shellOptionPath(option, context.workingDirectory),
+      final option? => context.resolve(option),
       null => p.join(project.previewDir, 'shell.dart'),
     };
     if (File(path).existsSync()) {

@@ -20,60 +20,13 @@ void reportDiff(RunDiff diff, String? dir, IOSink sink) {
   body
     ..writeln('before: ${yamlScalar(diff.before)}')
     ..writeln('after: ${yamlScalar(diff.after)}');
-  // Only when the runs were shot in different shells, which changes
-  // every image without any widget changing.
-  if (diff.beforeShell != diff.afterShell) {
-    body
-      ..writeln('shell:')
-      ..writeln('  before: ${formatShell(diff.beforeShell)}')
-      ..writeln('  after: ${formatShell(diff.afterShell)}');
-  }
-  // Likewise the actions and what was captured: pressing a button, or
-  // capturing the screen, changes the image without the widget changing.
-  final (before, after) = (diff.beforeSetup, diff.afterSetup);
-  for (final (key, a, b) in [
-    ('image', formatImage(before.semantics), formatImage(after.semantics)),
-    ('platform', before.platform.name, after.platform.name),
-    (
-      'pixel_ratio',
-      formatNumber(before.pixelRatio),
-      formatNumber(after.pixelRatio),
-    ),
-    (
-      'safe_area',
-      formatSafeArea(before.safeArea),
-      formatSafeArea(after.safeArea),
-    ),
-    ('brightness', before.brightness.name, after.brightness.name),
-    (
-      'text_scale',
-      formatNumber(before.textScale),
-      formatNumber(after.textScale),
-    ),
-    ('locale', formatLocale(before.locale), formatLocale(after.locale)),
-    ('actions', formatActions(before.actions), formatActions(after.actions)),
-    ('capture', formatCapture(before.screen), formatCapture(after.screen)),
-    (
-      'viewport',
-      formatViewport(before.viewport),
-      formatViewport(after.viewport),
-    ),
-    (
-      'keyboard',
-      formatKeyboard(before.keyboard),
-      formatKeyboard(after.keyboard),
-    ),
-    (
-      'keyboard_tint',
-      formatKeyboardTint(before.keyboardTint),
-      formatKeyboardTint(after.keyboardTint),
-    ),
-    (
-      'network_images',
-      formatNetworkImages(before.networkImages),
-      formatNetworkImages(after.networkImages),
-    ),
-  ]) {
+  // Each field of the setup the runs differ in: a different shell, an
+  // action, or capturing the screen changes the image without the widget
+  // changing.
+  final before = setupFields(diff.beforeSetup);
+  final after = setupFields(diff.afterSetup);
+  for (final MapEntry(:key, value: a) in before.entries) {
+    final b = after[key];
     if (a != b) {
       body
         ..writeln('$key:')

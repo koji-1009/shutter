@@ -3,12 +3,10 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../numbers.dart';
+
 /// File name of a run's manifest.
 const manifestFileName = 'manifest.json';
-
-/// Integral doubles as ints (`200` rather than `200.0`).
-num jsonNumber(double value) =>
-    value == value.roundToDouble() ? value.toInt() : value;
 
 /// Outcome of one shot.
 enum ShotStatus { ok, error }
@@ -113,14 +111,12 @@ typedef ShellFile = RecordedFile;
 
 /// The platform a run draws the app as (`--platform`). `flutter test`
 /// draws as Android unless told otherwise.
-enum ShotPlatform {
-  android('android'),
-  ios('iOS');
-
-  const ShotPlatform(this.targetPlatform);
-
+enum ShotPlatform(
   /// Name of the Flutter `TargetPlatform` value.
-  final String targetPlatform;
+  final String targetPlatform,
+) {
+  android('android'),
+  ios('iOS'),
 }
 
 /// The device pixel ratio a run draws the app at unless told otherwise
@@ -131,55 +127,126 @@ const double defaultPixelRatio = 2;
 /// a preview's own `brightness` wins. `flutter test` reports light.
 enum ShotBrightness { light, dark }
 
-/// What a run did to every preview besides rendering it: the actions
-/// performed before the capture, whether the whole viewport was
-/// captured, the `--viewport`, the `--keyboard` height and its
-/// `--keyboard-tint` (ARGB), the file served for each `--network-image`
-/// URL, whether the images are of the semantics tree
-/// (`shutter semantics`) rather than of what the app paints, the
-/// `--platform` the app was drawn as, the `--pixel-ratio` it was drawn
-/// at, the `--safe-area` insets, top and bottom, the `--brightness` and
-/// `--text-scale` reported to every preview that sets none, and the
-/// `--locale` reported as the device's, as a language tag (`ja-JP`).
-typedef RunSetup = ({
-  List<String> actions,
-  bool screen,
-  (double, double)? viewport,
-  double? keyboard,
-  int? keyboardTint,
-  Map<String, RecordedFile> networkImages,
-  bool semantics,
-  ShotPlatform platform,
-  double pixelRatio,
-  (double, double)? safeArea,
-  ShotBrightness brightness,
-  double textScale,
-  String? locale,
-});
+/// What a run did to every preview besides rendering it, as its manifest
+/// records it; the defaults are a run of the preview alone, without
+/// actions.
+class const RunSetup({
+  /// The shell file, or null for the default shell.
+  final ShellFile? shell,
+
+  /// Each action performed before the capture, as given (`tap text:Save`).
+  final List<String> actions = const [],
+
+  /// Whether the whole viewport was captured, overlays included, rather
+  /// than the preview.
+  final bool screen = false,
+
+  /// Logical viewport replacing the one the preview's size gives
+  /// (`--viewport`).
+  final (double, double)? viewport,
+
+  /// Logical height of an on-screen keyboard, reported to the app as the
+  /// bottom view inset (`--keyboard`).
+  final double? keyboard,
+
+  /// ARGB color the keyboard's area is painted in; none leaves it as the
+  /// app paints it (`--keyboard-tint`).
+  final int? keyboardTint,
+
+  /// The file served for each `--network-image` URL.
+  final Map<String, RecordedFile> networkImages = const {},
+
+  /// Whether the images are of the semantics tree (`shutter semantics`)
+  /// rather than of what the app paints.
+  final bool semantics = false,
+
+  /// The platform the app is drawn as (`--platform`).
+  final ShotPlatform platform = ShotPlatform.android,
+
+  /// The device pixel ratio the app is drawn at: pixels of the PNG per
+  /// logical pixel (`--pixel-ratio`).
+  final double pixelRatio = defaultPixelRatio,
+
+  /// Logical safe area insets, top and bottom, reported to the app as the
+  /// view padding (`--safe-area`).
+  final (double, double)? safeArea,
+
+  /// The platform brightness and text scale reported to every preview
+  /// that sets none (`--brightness`, `--text-scale`).
+  final ShotBrightness brightness = ShotBrightness.light,
+  final double textScale = 1,
+
+  /// The locale reported as the device's, as a language tag such as
+  /// `ja-JP` (`--locale`).
+  final String? locale,
+}) {
+  /// The setup a manifest's [json] records; a field it omits is the
+  /// default.
+  factory RunSetup.fromJson(Map<String, Object?> json) => RunSetup(
+    shell: _recordedFile(json['shell']),
+    actions: [...?(json['actions'] as List<Object?>?)?.cast<String>()],
+    screen: json['capture'] == 'screen',
+    viewport: switch (json['viewport']) {
+      [final num w, final num h] => (w.toDouble(), h.toDouble()),
+      _ => null,
+    },
+    keyboard: (json['keyboard'] as num?)?.toDouble(),
+    keyboardTint: switch (json['keyboard_tint']) {
+      final String hex => int.parse(hex.substring(1), radix: 16),
+      _ => null,
+    },
+    networkImages: {
+      for (final MapEntry(:key, :value)
+          in ((json['network_images'] as Map<String, Object?>?) ?? {}).entries)
+        key: ?_recordedFile(value),
+    },
+    semantics: json['image'] == 'semantics',
+    platform: switch (json['platform']) {
+      final String name => ShotPlatform.values.byName(name),
+      _ => ShotPlatform.android,
+    },
+    pixelRatio: (json['pixel_ratio'] as num?)?.toDouble() ?? defaultPixelRatio,
+    safeArea: switch (json['safe_area']) {
+      [final num top, final num bottom] => (top.toDouble(), bottom.toDouble()),
+      _ => null,
+    },
+    brightness: switch (json['brightness']) {
+      final String name => ShotBrightness.values.byName(name),
+      _ => ShotBrightness.light,
+    },
+    textScale: (json['text_scale'] as num?)?.toDouble() ?? 1,
+    locale: json['locale'] as String?,
+  );
+
+  /// The manifest fields of the setup, in the manifest's order; a field
+  /// that is the default is omitted.
+  Map<String, Object?> toJson() => {
+    if (semantics) 'image': 'semantics',
+    if (shell case final shell?) 'shell': _recordedFileJson(shell),
+    if (platform != ShotPlatform.android) 'platform': platform.name,
+    if (pixelRatio != defaultPixelRatio) 'pixel_ratio': jsonNumber(pixelRatio),
+    if (safeArea case (final top, final bottom)?)
+      'safe_area': [jsonNumber(top), jsonNumber(bottom)],
+    if (brightness != ShotBrightness.light) 'brightness': brightness.name,
+    if (textScale != 1) 'text_scale': jsonNumber(textScale),
+    'locale': ?locale,
+    if (actions.isNotEmpty) 'actions': actions,
+    if (screen) 'capture': 'screen',
+    if (viewport case (final w, final h)?)
+      'viewport': [jsonNumber(w), jsonNumber(h)],
+    if (keyboard case final keyboard?) 'keyboard': jsonNumber(keyboard),
+    if (keyboardTint case final tint?) 'keyboard_tint': colorHex(tint),
+    if (networkImages.isNotEmpty)
+      'network_images': {
+        for (final MapEntry(:key, :value) in networkImages.entries)
+          key: _recordedFileJson(value),
+      },
+  };
+}
 
 /// [argb] as `#AARRGGBB`.
 String colorHex(int argb) =>
     '#${argb.toRadixString(16).padLeft(8, '0').toUpperCase()}';
-
-/// [argb] as the Dart literal `0xAARRGGBB`.
-String colorLiteral(int argb) => '0x${colorHex(argb).substring(1)}';
-
-/// The setup of a run shot without actions, of the preview alone.
-const RunSetup plainSetup = (
-  actions: [],
-  screen: false,
-  viewport: null,
-  keyboard: null,
-  keyboardTint: null,
-  networkImages: {},
-  semantics: false,
-  platform: ShotPlatform.android,
-  pixelRatio: defaultPixelRatio,
-  safeArea: null,
-  brightness: ShotBrightness.light,
-  textScale: 1,
-  locale: null,
-);
 
 RecordedFile? _recordedFile(Object? json) => switch (json) {
   {'path': final String path, 'sha256': final String sha256} => (
@@ -200,11 +267,8 @@ class const RunManifest({
   required final String run,
   required final List<Shot> shots,
 
-  /// The shell file, or null for the default shell.
-  final ShellFile? shell,
-
   /// What the run did besides rendering; see [RunSetup].
-  final RunSetup setup = plainSetup,
+  final RunSetup setup = const RunSetup(),
 }) {
   factory RunManifest.fromJson(Map<String, Object?> json) => RunManifest(
     run: json['run'] as String,
@@ -212,46 +276,7 @@ class const RunManifest({
       for (final shot in json['shots'] as List<Object?>)
         Shot.fromJson(shot as Map<String, Object?>),
     ],
-    shell: _recordedFile(json['shell']),
-    setup: (
-      actions: [...?(json['actions'] as List<Object?>?)?.cast<String>()],
-      screen: json['capture'] == 'screen',
-      viewport: switch (json['viewport']) {
-        [final num w, final num h] => (w.toDouble(), h.toDouble()),
-        _ => null,
-      },
-      keyboard: (json['keyboard'] as num?)?.toDouble(),
-      keyboardTint: switch (json['keyboard_tint']) {
-        final String hex => int.parse(hex.substring(1), radix: 16),
-        _ => null,
-      },
-      networkImages: {
-        for (final MapEntry(:key, :value)
-            in ((json['network_images'] as Map<String, Object?>?) ?? {})
-                .entries)
-          key: ?_recordedFile(value),
-      },
-      semantics: json['image'] == 'semantics',
-      platform: switch (json['platform']) {
-        final String name => ShotPlatform.values.byName(name),
-        _ => ShotPlatform.android,
-      },
-      pixelRatio:
-          (json['pixel_ratio'] as num?)?.toDouble() ?? defaultPixelRatio,
-      safeArea: switch (json['safe_area']) {
-        [final num top, final num bottom] => (
-          top.toDouble(),
-          bottom.toDouble(),
-        ),
-        _ => null,
-      },
-      brightness: switch (json['brightness']) {
-        final String name => ShotBrightness.values.byName(name),
-        _ => ShotBrightness.light,
-      },
-      textScale: (json['text_scale'] as num?)?.toDouble() ?? 1,
-      locale: json['locale'] as String?,
-    ),
+    setup: RunSetup.fromJson(json),
   );
 
   /// Reads `<dir>/manifest.json`.
@@ -263,48 +288,11 @@ class const RunManifest({
   /// 0 when every shot is ok, 2 when any is an `error`.
   int get exitCode => shots.any((s) => s.status == ShotStatus.error) ? 2 : 0;
 
-  Map<String, Object?> toJson() {
-    final (
-      :actions,
-      :screen,
-      :viewport,
-      :keyboard,
-      :keyboardTint,
-      :networkImages,
-      :semantics,
-      :platform,
-      :pixelRatio,
-      :safeArea,
-      :brightness,
-      :textScale,
-      :locale,
-    ) = setup;
-    return {
-      'run': run,
-      if (semantics) 'image': 'semantics',
-      if (shell case final shell?) 'shell': _recordedFileJson(shell),
-      if (platform != ShotPlatform.android) 'platform': platform.name,
-      if (pixelRatio != defaultPixelRatio)
-        'pixel_ratio': jsonNumber(pixelRatio),
-      if (safeArea case (final top, final bottom)?)
-        'safe_area': [jsonNumber(top), jsonNumber(bottom)],
-      if (brightness != ShotBrightness.light) 'brightness': brightness.name,
-      if (textScale != 1) 'text_scale': jsonNumber(textScale),
-      'locale': ?locale,
-      if (actions.isNotEmpty) 'actions': actions,
-      if (screen) 'capture': 'screen',
-      if (viewport case (final w, final h)?)
-        'viewport': [jsonNumber(w), jsonNumber(h)],
-      if (keyboard != null) 'keyboard': jsonNumber(keyboard),
-      if (keyboardTint != null) 'keyboard_tint': colorHex(keyboardTint),
-      if (networkImages.isNotEmpty)
-        'network_images': {
-          for (final MapEntry(:key, :value) in networkImages.entries)
-            key: _recordedFileJson(value),
-        },
-      'shots': [for (final shot in shots) shot.toJson()],
-    };
-  }
+  Map<String, Object?> toJson() => {
+    'run': run,
+    ...setup.toJson(),
+    'shots': [for (final shot in shots) shot.toJson()],
+  };
 
   /// Writes `<dir>/manifest.json` as indented JSON.
   void write(String dir) => File(

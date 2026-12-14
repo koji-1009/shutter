@@ -15,6 +15,7 @@ import 'design.dart';
 import 'engine.dart';
 import 'generator.dart';
 import 'progress.dart';
+import 'test_output.dart';
 
 /// Captures after the first that may add fonts: google_fonts files, or
 /// host fonts for characters no fallback font draws. A font can surface
@@ -64,6 +65,9 @@ class FlutterTestEngine implements Engine {
   Future<List<Shot>> capture(CaptureRequest request) async {
     final googleFonts = request.project.packageRoot('google_fonts');
     final cache = FontCache(request.project.googleFontsDir, fetch: fetchFont);
+    final fetch = googleFonts == null
+        ? null
+        : _GoogleFontsFetch(googleFonts, cache);
     final design = DesignSupport.detect(request.project, sdk);
     final fallback = hostFallback(request.project);
     Future<_Pass> shoot(int round) {
@@ -79,24 +83,13 @@ class FlutterTestEngine implements Engine {
     }
 
     var pass = await shoot(1);
-    final known = <String, GoogleFontFile>{};
-    final failures = <String, String>{};
-    // Keys are file hashes, or `<Family>-<Variant>` asset names when the
-    // project disallows runtime fetching.
     for (var round = 2; round <= _maxFontRounds + 1; round++) {
       var added = fallback.cover(pass.texts, pass.fontFiles);
-      final pending = {for (final hashes in pass.missingFonts.values) ...hashes}
-          .difference(failures.keys.toSet());
-      if (googleFonts != null && pending.isNotEmpty) {
+      if (fetch != null) {
         added =
-            await _fetchGoogleFonts(
-              googleFonts,
-              cache,
-              pending,
-              known,
-              failures,
-              request.onProgress,
-            ) ||
+            await fetch.add({
+              for (final keys in pass.missingFonts.values) ...keys,
+            }, request.onProgress) ||
             added;
       }
       if (!added) break;
@@ -106,59 +99,12 @@ class FlutterTestEngine implements Engine {
       for (final shot in pass.shots)
         if (pass.missingFonts[shot.id]?.firstOrNull case final key?)
           shot.withError(
-            failures[key] ?? 'google_fonts file $key could not be loaded',
+            fetch?.failures[key] ??
+                'google_fonts file $key could not be loaded',
           )
         else
           shot,
     ];
-  }
-
-  /// Downloads the google_fonts files [pending] names into [cache],
-  /// noting in [failures] why a file could not be, and telling
-  /// [onProgress] of the files it downloads. Returns whether any was
-  /// added.
-  Future<bool> _fetchGoogleFonts(
-    String googleFonts,
-    FontCache cache,
-    Set<String> pending,
-    Map<String, GoogleFontFile> known,
-    Map<String, String> failures,
-    void Function(ShotProgress event)? onProgress,
-  ) async {
-    if (known.isEmpty) {
-      for (final font in scanGoogleFonts(googleFonts).values) {
-        known[font.hash] = font;
-        known[p.basenameWithoutExtension(font.assetName)] = font;
-      }
-    }
-    final downloads = {
-      for (final key in pending)
-        if (known[key] case final font?) font.assetName,
-    };
-    if (downloads.isNotEmpty) {
-      onProgress?.call(FontsDownloading([...downloads]));
-    }
-    var added = false;
-    Future<void> fetch(String key) async {
-      final font = known[key];
-      if (font == null) {
-        failures[key] =
-            'google_fonts file $key is unknown to the google_fonts '
-            'package at $googleFonts';
-        return;
-      }
-      final reason = await cache.add(font);
-      if (reason == null) {
-        added = true;
-      } else {
-        failures[key] =
-            'google_fonts ${font.assetName} is not cached and could '
-            'not be downloaded: $reason';
-      }
-    }
-
-    await Future.wait(pending.map(fetch));
-    return added;
   }
 
   /// One capture, the [round]th. Returns the shots; per shot id, the
@@ -174,11 +120,6 @@ class FlutterTestEngine implements Engine {
     required int round,
   }) async {
     final project = request.project;
-    final shots = <Shot>[
-      for (final library in request.libraries)
-        for (final c in library.candidates)
-          if (c.error case final error?) _candidateError(c, error),
-    ];
     final testPath = writeGeneratedTest(
       GeneratorConfig(
         request: request,
@@ -210,52 +151,58 @@ class FlutterTestEngine implements Engine {
             },
     );
     Directory(p.dirname(testPath)).deleteSync(recursive: true);
-    final missingFonts = <String, Set<String>>{};
-    final texts = <LaidOutText>[];
-    final fontFiles = <String, List<String>>{};
-    final captured = _readResults(
-      request.runDir,
-      missingFonts,
-      texts,
-      fontFiles,
-    );
-    if (captured.isNotEmpty ||
-        result.exitCode == 0 ||
-        result.exitCode == _noTestsRan) {
-      return (
-        shots: [...shots, ...captured],
-        missingFonts: missingFonts,
-        texts: texts,
-        fontFiles: fontFiles,
-      );
-    }
-    final output = testOutput('${result.stdout}', '${result.stderr}');
-    final message =
-        firstCompileError(
-          output,
-          root: project.root,
-          generatedDir: p.dirname(testPath),
-        ) ??
-        _lastLines(output);
+    final results = _readResults(request.runDir);
+    final failed =
+        results.shots.isEmpty &&
+        result.exitCode != 0 &&
+        result.exitCode != _noTestsRan;
     return (
       shots: [
-        ...shots,
         for (final library in request.libraries)
           for (final c in library.candidates)
-            if (c.error == null) _candidateError(c, message),
-        if (request.widget case final widget?)
-          Shot(
-            id: '${widget.staticId}.0',
-            status: ShotStatus.error,
-            name: widget.source,
-            error: message,
-          ),
+            if (c.error case final error?) _candidateError(c, error),
+        if (failed)
+          ..._failedShots(
+            request,
+            _failure(
+              testOutput('${result.stdout}', '${result.stderr}'),
+              root: project.root,
+              generatedDir: p.dirname(testPath),
+            ),
+          )
+        else
+          ...results.shots,
       ],
-      missingFonts: missingFonts,
-      texts: texts,
-      fontFiles: fontFiles,
+      missingFonts: results.missingFonts,
+      texts: results.texts,
+      fontFiles: results.fontFiles,
     );
   }
+
+  /// Why a `flutter test` that captured nothing failed: its first
+  /// compiler error, else the end of its [output].
+  String _failure(
+    String output, {
+    required String root,
+    required String generatedDir,
+  }) =>
+      firstCompileError(output, root: root, generatedDir: generatedDir) ??
+      lastLines(output);
+
+  /// An error shot carrying [message] for every candidate the generated
+  /// test holds, and for the widget.
+  List<Shot> _failedShots(CaptureRequest request, String message) => [
+    for (final library in request.libraries)
+      for (final c in library.candidates)
+        if (c.error == null) _candidateError(c, message),
+    if (request.widget case final widget?)
+      Shot(
+        id: '${widget.staticId}.0',
+        status: ShotStatus.error,
+        name: widget.source,
+        error: message,
+      ),
+  ];
 
   Shot _candidateError(Candidate c, String error) => Shot(
     id: '${c.staticId}.0',
@@ -267,40 +214,39 @@ class FlutterTestEngine implements Engine {
     at: '${c.file}:${c.line}:${c.column}',
   );
 
-  /// Reads and removes `<runDir>/.results/`, collecting each shot's
-  /// `missing_fonts` into [missingFonts] and its `text` into [texts], and
-  /// the font files the harness loaded (`fonts.loaded`) into [fontFiles].
-  /// A shot the harness planned (`<id>.planned`) but never finished
-  /// (`<id>.json`) is reported with the planned error.
-  List<Shot> _readResults(
-    String runDir,
-    Map<String, Set<String>> missingFonts,
-    List<LaidOutText> texts,
-    Map<String, List<String>> fontFiles,
-  ) {
-    final dir = Directory(p.join(runDir, '.results'));
-    if (!dir.existsSync()) return const [];
+  /// Reads and removes `<runDir>/.results/`: each shot, its
+  /// `missing_fonts` and its `text`, and the font files the harness loaded
+  /// (`fonts.loaded`). A shot the harness planned (`<id>.planned`) but
+  /// never finished (`<id>.json`) is reported with the planned error.
+  _Pass _readResults(String runDir) {
+    final shots = <Shot>[];
+    final missingFonts = <String, Set<String>>{};
+    final texts = <LaidOutText>[];
+    final fontFiles = <String, List<String>>{};
     final results = <String, Map<String, Object?>>{};
     final planned = <String, Map<String, Object?>>{};
-    for (final file in dir.listSync().whereType<File>()) {
-      final extension = p.extension(file.path);
-      if (!const {'.json', '.planned', '.loaded'}.contains(extension)) {
-        continue;
+    final dir = Directory(p.join(runDir, '.results'));
+    if (dir.existsSync()) {
+      for (final file in dir.listSync().whereType<File>()) {
+        final extension = p.extension(file.path);
+        if (!const {'.json', '.planned', '.loaded'}.contains(extension)) {
+          continue;
+        }
+        final json =
+            jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+        switch (extension) {
+          case '.json':
+            results[json['id']! as String] = json;
+          case '.planned':
+            planned[json['id']! as String] = json;
+          default:
+            for (final MapEntry(:key, :value) in json.entries) {
+              fontFiles[key] = (value! as List<Object?>).cast<String>();
+            }
+        }
       }
-      final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-      switch (extension) {
-        case '.json':
-          results[json['id']! as String] = json;
-        case '.planned':
-          planned[json['id']! as String] = json;
-        default:
-          for (final MapEntry(:key, :value) in json.entries) {
-            fontFiles[key] = (value! as List<Object?>).cast<String>();
-          }
-      }
+      dir.deleteSync(recursive: true);
     }
-    dir.deleteSync(recursive: true);
-    final shots = <Shot>[];
     for (final json in {...planned, ...results}.values) {
       final shot = Shot.fromJson(json);
       shots.add(shot);
@@ -318,73 +264,67 @@ class FlutterTestEngine implements Engine {
         }
       }
     }
-    return shots;
+    return (
+      shots: shots,
+      missingFonts: missingFonts,
+      texts: texts,
+      fontFiles: fontFiles,
+    );
   }
 }
 
-/// The id of the shot a line of `flutter test --reporter json` output
-/// reports finished, else null. Each test is named after its shot, and
-/// [names] keeps the name of each test seen starting, by its test id;
-/// hidden tests (loading the suite, `setUpAll`) are not shots.
-String? finishedShot(String line, Map<int, String> names) {
-  switch (_json(line)) {
-    case {
-      'type': 'testStart',
-      'test': {'id': final int id, 'name': final String name},
-    }:
-      names[id] = name;
-    case {'type': 'testDone', 'testID': final int id, 'hidden': false}:
-      return names[id];
-  }
-  return null;
-}
+/// The google_fonts files one capture downloads into [cache], from the
+/// google_fonts package at [package], and why the others could not be.
+class _GoogleFontsFetch(final String package, final FontCache cache) {
+  /// Each file the package knows, by hash and by `<Family>-<Variant>`
+  /// asset name, which is the key when the project disallows runtime
+  /// fetching. Read on the first download.
+  final _known = <String, GoogleFontFile>{};
 
-/// Flattens `flutter test --reporter json` output: `error` and `message`
-/// fields of JSON events, and every non-JSON line as-is.
-String testOutput(String stdout, String stderr) {
-  final lines = <String>[];
-  for (final line in '$stdout\n$stderr'.split('\n')) {
-    if (_json(line) case final Map<String, Object?> event) {
-      for (final key in const ['error', 'message']) {
-        if (event[key] case final String text) lines.add(text);
+  /// Why each file that could not be added was not, by key.
+  final failures = <String, String>{};
+
+  /// Downloads the files [keys] name that were not tried yet, telling
+  /// [onProgress] of those it downloads. Returns whether any was added.
+  Future<bool> add(
+    Set<String> keys,
+    void Function(ShotProgress event)? onProgress,
+  ) async {
+    final pending = keys.difference(failures.keys.toSet());
+    if (pending.isEmpty) return false;
+    if (_known.isEmpty) {
+      for (final font in scanGoogleFonts(package).values) {
+        _known[font.hash] = font;
+        _known[p.basenameWithoutExtension(font.assetName)] = font;
       }
-    } else if (line.trim().isNotEmpty) {
-      lines.add(line);
     }
+    final downloads = {
+      for (final key in pending)
+        if (_known[key] case final font?) font.assetName,
+    };
+    if (downloads.isNotEmpty) {
+      onProgress?.call(FontsDownloading([...downloads]));
+    }
+    var added = false;
+    Future<void> fetch(String key) async {
+      final font = _known[key];
+      if (font == null) {
+        failures[key] =
+            'google_fonts file $key is unknown to the google_fonts '
+            'package at $package';
+        return;
+      }
+      final reason = await cache.add(font);
+      if (reason == null) {
+        added = true;
+      } else {
+        failures[key] =
+            'google_fonts ${font.assetName} is not cached and could '
+            'not be downloaded: $reason';
+      }
+    }
+
+    await Future.wait(pending.map(fetch));
+    return added;
   }
-  return lines.join('\n');
-}
-
-/// The JSON value [line] holds, or null when it is not JSON.
-Object? _json(String line) {
-  try {
-    return jsonDecode(line);
-  } on FormatException {
-    return null;
-  }
-}
-
-/// The first `path:line:column: Error: message` in [output], or only its
-/// message when the path (relative to [root]) is under [generatedDir]:
-/// that file is gone after the run, and its path holds the run id.
-/// The first error can follow `Compilation failed for testPath=...: ` on
-/// its line, so it need not start one.
-String? firstCompileError(
-  String output, {
-  required String root,
-  required String generatedDir,
-}) {
-  final match = RegExp(
-    r'(?:^|\s)(\S+?\.dart):\d+:\d+: Error: (.*)$',
-    multiLine: true,
-  ).firstMatch(output);
-  if (match == null) return null;
-  final generated = p.isWithin(generatedDir, p.join(root, match.group(1)!));
-  return match.group(generated ? 2 : 0)!.trim();
-}
-
-String _lastLines(String output) {
-  final lines = output.trim().split('\n');
-  final tail = lines.length > 20 ? lines.sublist(lines.length - 20) : lines;
-  return tail.join('\n');
 }

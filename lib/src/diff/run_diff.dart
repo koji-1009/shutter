@@ -39,13 +39,9 @@ class const RunDiff({
   /// Sorted by status, then by file and line.
   required final List<DiffEntry> entries,
 
-  /// The shell file of each run, null for the default shell.
-  final ShellFile? beforeShell,
-  final ShellFile? afterShell,
-
-  /// The actions and capture of each run.
-  final RunSetup beforeSetup = plainSetup,
-  final RunSetup afterSetup = plainSetup,
+  /// What each run was shot with besides its previews.
+  final RunSetup beforeSetup = const RunSetup(),
+  final RunSetup afterSetup = const RunSetup(),
 }) {
   /// Count per status, every status present.
   Map<DiffStatus, int> get summary => {

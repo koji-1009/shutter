@@ -1,13 +1,97 @@
 import 'package:args/args.dart';
-import 'package:path/path.dart' as p;
 
-import '../api/shot.dart';
+import '../api/shoot.dart';
+import '../api/shot_types.dart';
 import '../engine/interaction.dart';
+import '../run/manifest.dart';
 import '../shutter_exception.dart';
 
 /// The `--size` that lays the `--widget` out with neither dimension
 /// bounded.
 const unboundedSize = 'unbounded';
+
+/// The subject and the options of `shot`, or of `semantics` with
+/// [semantics], from [args]; throws a usage error for an option that
+/// does not parse, or options that do not go together. `shoot` checks
+/// the values.
+(ShotSubject, ShotOptions) parseShot(
+  ArgResults args, {
+  required bool semantics,
+}) {
+  final settle = parseCount(args, 'settle');
+  final source = args.option('widget');
+  final imports = args.multiOption('import');
+  final size = switch (args.option('size')) {
+    final raw? => parseWidgetSize(raw),
+    null => null,
+  };
+  final actions = parseActions(args);
+  final screen = args.option('capture') == 'screen';
+  final viewport = switch (args.option('viewport')) {
+    final raw? => parseViewport(raw),
+    null => null,
+  };
+  final keyboard = switch (args.option('keyboard')) {
+    final raw? => parseKeyboard(raw),
+    null => null,
+  };
+  final keyboardTint = switch (semantics
+      ? null
+      : args.option('keyboard-tint')) {
+    final raw? => parseKeyboardTint(raw),
+    null => null,
+  };
+  final networkImages = parseNetworkImages(args.multiOption('network-image'));
+  final platform = ShotPlatform.values.byName(args.option('platform')!);
+  final pixelRatio = parsePixelRatio(args.option('pixel-ratio')!);
+  final safeArea = switch (args.option('safe-area')) {
+    final raw? => parseSafeArea(raw),
+    null => null,
+  };
+  final brightness = ShotBrightness.values.byName(args.option('brightness')!);
+  final textScale = parseTextScale(args.option('text-scale')!);
+  final files = args.rest;
+  if (source == null && (imports.isNotEmpty || size != null)) {
+    throw ShutterException.usage('--import and --size need --widget.');
+  }
+  if (keyboardTint != null && keyboard == null) {
+    throw ShutterException.usage('--keyboard-tint needs --keyboard.');
+  }
+  if (viewport != null && !screen) {
+    throw ShutterException.usage('--viewport needs --capture screen.');
+  }
+  if ((source == null) == files.isEmpty) {
+    throw ShutterException.usage(
+      'Name the preview files to shoot, or give --widget; not both.',
+    );
+  }
+  return (
+    switch (source) {
+      final source? => WidgetExpression(source, imports: imports, size: size),
+      null => PreviewFiles(files),
+    },
+    ShotOptions(
+      settle: Duration(milliseconds: settle),
+      shell: args.option('shell'),
+      actions: actions,
+      capture: screen
+          ? ScreenCapture(viewport: viewport)
+          : const PreviewCapture(),
+      keyboard: switch (keyboard) {
+        final height? => Keyboard(height, tint: keyboardTint),
+        null => null,
+      },
+      networkImages: networkImages,
+      platform: platform,
+      pixelRatio: pixelRatio,
+      safeArea: safeArea,
+      brightness: brightness,
+      textScale: textScale,
+      locale: args.option('locale'),
+      semantics: semantics,
+    ),
+  );
+}
 
 /// Parses option [name] as an integer ≥ 0, or throws a usage error.
 int parseCount(ArgResults results, String name) {
@@ -203,8 +287,3 @@ const targetHelp =
 const shellHelp =
     'Shell file to use instead of <preview dir>/shell.dart; any path, '
     'e.g. .dart_tool/shutter/shell.dart.';
-
-/// Absolute path of the `--shell` [option], relative to
-/// [workingDirectory].
-String shellOptionPath(String option, String workingDirectory) =>
-    p.normalize(p.join(workingDirectory, option));

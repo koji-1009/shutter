@@ -231,6 +231,32 @@ class HostFallback(
   /// many. Returns whether a font was added.
   bool cover(Iterable<LaidOutText> texts, Map<String, List<String>> fontFiles) {
     final chain = [for (final paths in families().values) ...paths];
+    final missing = _missing(texts, fontFiles, chain);
+    final added = <HostFont>[];
+    if (missing.isNotEmpty) {
+      final candidates = [
+        for (final font in index.fonts)
+          if (!chain.contains(font.path) &&
+              !_placeholders.contains(p.basename(font.path)))
+            font,
+      ];
+      for (final c in missing.toList()..sort()) {
+        if (added.any((font) => font.coverage.contains(c))) continue;
+        if (_best(c, candidates) case final font?) added.add(font);
+      }
+    }
+    index.save();
+    _chosen.addAll([for (final font in added) font.path]);
+    return added.isNotEmpty;
+  }
+
+  /// The visible characters of [texts] that neither the text's own fonts
+  /// ([fontFiles] by family) nor the fonts of [chain] draw.
+  Set<int> _missing(
+    Iterable<LaidOutText> texts,
+    Map<String, List<String>> fontFiles,
+    List<String> chain,
+  ) {
     final missing = <int>{};
     for (final text in texts) {
       final fonts = [
@@ -244,38 +270,28 @@ class HostFallback(
         }
       }
     }
-    final added = <HostFont>[];
-    if (missing.isNotEmpty) {
-      final candidates = [
-        for (final font in index.fonts)
-          if (!chain.contains(font.path) &&
-              !_placeholders.contains(p.basename(font.path)))
-            font,
-      ];
-      for (final c in missing.toList()..sort()) {
-        if (added.any((font) => font.coverage.contains(c))) continue;
-        // [candidates] are in directory order: of those as near the
-        // regular weight, the first that draws it is in the most
-        // preferred directory.
-        HostFont? best;
-        for (final font in candidates) {
-          if (!font.coverage.contains(c)) continue;
-          final distance = (font.weight - 400).abs();
-          final bestDistance = best == null ? 0 : (best.weight - 400).abs();
-          if (best == null ||
-              distance < bestDistance ||
-              (distance == bestDistance &&
-                  font.rank == best.rank &&
-                  font.coverage.size < best.coverage.size)) {
-            best = font;
-          }
-        }
-        if (best != null) added.add(best);
+    return missing;
+  }
+
+  /// The font of [candidates], in directory order, to draw [c] with; null
+  /// when none draws it.
+  static HostFont? _best(int c, List<HostFont> candidates) {
+    // Of the candidates as near the regular weight, the first that draws
+    // it is in the most preferred directory.
+    HostFont? best;
+    for (final font in candidates) {
+      if (!font.coverage.contains(c)) continue;
+      final distance = (font.weight - 400).abs();
+      final bestDistance = best == null ? 0 : (best.weight - 400).abs();
+      if (best == null ||
+          distance < bestDistance ||
+          (distance == bestDistance &&
+              font.rank == best.rank &&
+              font.coverage.size < best.coverage.size)) {
+        best = font;
       }
     }
-    index.save();
-    _chosen.addAll([for (final font in added) font.path]);
-    return added.isNotEmpty;
+    return best;
   }
 
   /// The host font files [name] names, in directory order. Matched

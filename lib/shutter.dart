@@ -24,10 +24,12 @@
 /// shot, or runs that cannot be compared, throw a [ShutterException].
 library;
 
-export 'src/api/diff.dart' hide shotDiff;
+export 'src/api/diff.dart';
+export 'src/api/diff_types.dart';
 export 'src/api/doctor.dart' hide checkSetup, minimumFlutter;
 export 'src/api/prune.dart';
-export 'src/api/shot.dart' hide logicalSize, shotResult, shotRun;
+export 'src/api/shot.dart';
+export 'src/api/shot_types.dart';
 export 'src/diff/composite.dart' show CompositeDirection;
 export 'src/diff/run_diff.dart' show DiffStatus;
 export 'src/engine/interaction.dart';

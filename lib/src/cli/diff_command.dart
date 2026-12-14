@@ -1,11 +1,11 @@
 import 'package:args/command_runner.dart';
 
 import '../api/compare.dart';
-import '../api/diff.dart';
+import '../api/diff_types.dart';
+import '../context.dart';
 import '../diff/composite.dart';
 import '../reporters/diff_reporter.dart';
 import '../shutter_exception.dart';
-import 'context.dart';
 import 'io_sinks.dart';
 
 /// `shutter diff <run-a> <run-b>` — compares two runs pixel-wise.

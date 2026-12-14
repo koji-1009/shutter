@@ -41,27 +41,17 @@ void main() {
       const RunManifest(
         run: 'pressed',
         shots: [],
-        shell: (path: 'lib/preview/shell.dart', sha256: '1f2e'),
-        setup: (
+        setup: RunSetup(
+          shell: (path: 'lib/preview/shell.dart', sha256: '1f2e'),
           actions: ['press text:OK'],
           screen: true,
           viewport: (390, 844),
-          keyboard: null,
-          keyboardTint: null,
-          networkImages: {},
-          semantics: false,
-          platform: ShotPlatform.android,
-          pixelRatio: defaultPixelRatio,
-          safeArea: null,
-          brightness: ShotBrightness.light,
-          textScale: 1,
-          locale: null,
         ),
       )..write(dir),
     );
     final diff = diffRuns(run('plain', const [], const {}), pressed);
-    expect(diff.beforeShell, isNull);
-    expect(diff.afterShell?.path, 'lib/preview/shell.dart');
+    expect(diff.beforeSetup.shell, isNull);
+    expect(diff.afterSetup.shell?.path, 'lib/preview/shell.dart');
     expect(diff.beforeSetup.actions, isEmpty);
     expect(diff.afterSetup.actions, ['press text:OK']);
     expect(

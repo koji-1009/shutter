@@ -1,10 +1,6 @@
+import '../numbers.dart';
 import '../run/manifest.dart';
 import 'yaml_scalar.dart';
-
-/// `200` for integral values, `0.5` otherwise; `Infinity` and `NaN` as
-/// they are.
-String formatNumber(double value) =>
-    value.isFinite ? jsonNumber(value).toString() : '$value';
 
 /// `[200, 56]`.
 String formatSize((double, double) size) =>
@@ -14,105 +10,55 @@ String formatSize((double, double) size) =>
 String formatFile(RecordedFile file) =>
     '{path: ${yamlScalar(file.path)}, sha256: ${file.sha256}}';
 
-/// `{path: ..., sha256: ...}`, or `default` for the default shell.
-String formatShell(ShellFile? shell) => switch (shell) {
-  final shell? => formatFile(shell),
-  null => 'default',
+/// The fields of [setup] a report writes, key to value as the report
+/// writes it, in the order it writes them. A field is the default when
+/// it prints as `const RunSetup()`'s does.
+Map<String, String> setupFields(RunSetup setup) => {
+  'shell': switch (setup.shell) {
+    final shell? => formatFile(shell),
+    null => 'default',
+  },
+  'image': setup.semantics ? 'semantics' : 'paint',
+  'platform': setup.platform.name,
+  'pixel_ratio': formatNumber(setup.pixelRatio),
+  // Top and bottom.
+  'safe_area': switch (setup.safeArea) {
+    final insets? => formatSize(insets),
+    null => 'none',
+  },
+  'brightness': setup.brightness.name,
+  'text_scale': formatNumber(setup.textScale),
+  'locale': switch (setup.locale) {
+    // Quoted when YAML would read it otherwise: `no` (Norwegian) is false.
+    final tag? => yamlScalar(tag),
+    null => 'default',
+  },
+  'actions': '[${setup.actions.map(yamlScalar).join(', ')}]',
+  'capture': setup.screen ? 'screen' : 'preview',
+  // The default is the viewport the preview's size gives.
+  'viewport': switch (setup.viewport) {
+    final size? => formatSize(size),
+    null => 'default',
+  },
+  'keyboard': switch (setup.keyboard) {
+    final height? => formatNumber(height),
+    null => 'none',
+  },
+  'keyboard_tint': switch (setup.keyboardTint) {
+    final argb? => yamlScalar(colorHex(argb)),
+    null => 'none',
+  },
+  'network_images': setup.networkImages.isEmpty
+      ? 'none'
+      : '{${[for (final MapEntry(:key, :value) in setup.networkImages.entries) '${yamlScalar(key)}: ${formatFile(value)}'].join(', ')}}',
 };
 
-/// `"#FF9E9E9E"`, or `none` for a run shot without `--keyboard-tint`.
-String formatKeyboardTint(int? tint) => switch (tint) {
-  final argb? => yamlScalar(colorHex(argb)),
-  null => 'none',
-};
-
-/// `{<url>: {path: ..., sha256: ...}}`, or `none` for a run shot without
-/// `--network-image`.
-String formatNetworkImages(Map<String, RecordedFile> images) {
-  if (images.isEmpty) return 'none';
-  final entries = [
-    for (final MapEntry(:key, :value) in images.entries)
-      '${yamlScalar(key)}: ${formatFile(value)}',
-  ];
-  return '{${entries.join(', ')}}';
-}
-
-/// `["tap text:Save", "press key:ok"]`.
-String formatActions(List<String> actions) =>
-    '[${actions.map(yamlScalar).join(', ')}]';
-
-/// `screen` or `preview`.
-String formatCapture(bool screen) => screen ? 'screen' : 'preview';
-
-/// `[390, 844]`, or `default` for the viewport the preview's size gives.
-String formatViewport((double, double)? viewport) => switch (viewport) {
-  final size? => formatSize(size),
-  null => 'default',
-};
-
-/// `336`, or `none` for a run shot without `--keyboard`.
-String formatKeyboard(double? keyboard) => switch (keyboard) {
-  final height? => formatNumber(height),
-  null => 'none',
-};
-
-/// `[59, 34]`, top and bottom, or `none` for a run shot without
-/// `--safe-area`.
-String formatSafeArea((double, double)? safeArea) => switch (safeArea) {
-  final insets? => formatSize(insets),
-  null => 'none',
-};
-
-/// `ja-JP`, or `default` for a run shot without `--locale`.
-String formatLocale(String? locale) => switch (locale) {
-  // Quoted when YAML would read it otherwise: `no` (Norwegian) is false.
-  final tag? => yamlScalar(tag),
-  null => 'default',
-};
-
-/// `semantics` for a run of `shutter semantics`, else `paint`.
-String formatImage(bool semantics) => semantics ? 'semantics' : 'paint';
-
-/// The `image`, `platform`, `pixel_ratio`, `safe_area`, `brightness`,
-/// `text_scale`, `locale`, `actions`, `capture`, `viewport`, `keyboard`,
-/// `keyboard_tint`, and `network_images` lines of a run's [setup], each
-/// only when set (`platform` when not Android, `pixel_ratio`,
-/// `brightness`, and `text_scale` when not the default).
+/// The lines of the [setupFields] of a run's [setup] that are not the
+/// default; the shell's always, `default` for the default shell.
 void writeSetup(StringBuffer body, RunSetup setup) {
-  if (setup.semantics) body.writeln('image: ${formatImage(true)}');
-  if (setup.platform != ShotPlatform.android) {
-    body.writeln('platform: ${setup.platform.name}');
-  }
-  if (setup.pixelRatio != defaultPixelRatio) {
-    body.writeln('pixel_ratio: ${formatNumber(setup.pixelRatio)}');
-  }
-  if (setup.safeArea case final safeArea?) {
-    body.writeln('safe_area: ${formatSafeArea(safeArea)}');
-  }
-  if (setup.brightness != ShotBrightness.light) {
-    body.writeln('brightness: ${setup.brightness.name}');
-  }
-  if (setup.textScale != 1) {
-    body.writeln('text_scale: ${formatNumber(setup.textScale)}');
-  }
-  if (setup.locale case final locale?) {
-    body.writeln('locale: ${formatLocale(locale)}');
-  }
-  if (setup.actions.isNotEmpty) {
-    body.writeln('actions: ${formatActions(setup.actions)}');
-  }
-  if (setup.screen) body.writeln('capture: ${formatCapture(true)}');
-  if (setup.viewport case final viewport?) {
-    body.writeln('viewport: ${formatViewport(viewport)}');
-  }
-  if (setup.keyboard case final keyboard?) {
-    body.writeln('keyboard: ${formatKeyboard(keyboard)}');
-  }
-  if (setup.keyboardTint case final tint?) {
-    body.writeln('keyboard_tint: ${formatKeyboardTint(tint)}');
-  }
-  if (setup.networkImages.isNotEmpty) {
-    body.writeln('network_images: ${formatNetworkImages(setup.networkImages)}');
+  final plain = setupFields(const RunSetup());
+  for (final MapEntry(:key, :value) in setupFields(setup).entries) {
+    if (key == 'shell' || value != plain[key]) body.writeln('$key: $value');
   }
 }
 

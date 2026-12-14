@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
-import '../cli/context.dart';
+import '../context.dart';
 import '../dart_literal.dart';
 import '../diff/composite.dart';
 import '../diff/diff_engine.dart';
@@ -14,7 +14,7 @@ import '../project/project.dart';
 import '../run/run_store.dart';
 import '../run/timestamp_id.dart';
 import '../shutter_exception.dart';
-import 'diff.dart';
+import 'diff_types.dart';
 
 /// Compares the runs [before] and [after] as [diff] does, in the project
 /// at or above the working directory of [context]. Returns the
@@ -42,19 +42,17 @@ Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
   final dir = images || composite != null
       ? createTimestampDir(project.diffsDir, context.clock())
       : null;
-  final warnings = <String>[];
-  final titles = switch (composite) {
+  final (titles, warnings) = switch (composite) {
     DiffComposite(:final direction, title: final title?) => await _titles(
       context,
       project,
       beforeRun,
       afterRun,
       title,
-      direction,
-      dir!,
-      warnings,
+      direction: direction,
+      dir: dir!,
     ),
-    _ => const <(int, int), img.Image>{},
+    _ => (const <(int, int), img.Image>{}, const <String>[]),
   };
   final diff = diffRuns(
     beforeRun,
@@ -67,33 +65,36 @@ Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
   return (diff: diff, dir: dir, warnings: warnings);
 }
 
-/// Renders [text] once for every size of sheet the diff will write, to
-/// the room that sheet has between its gutters and at the size of its
-/// captions, keyed by [CompositeLayout.title]. Adds to [warnings] why a
-/// title is missing from, or does not fit, some sheets.
+/// Renders [text] once for every size of sheet the diff of [runs] will
+/// write into [dir], to the room that sheet has between its gutters and
+/// at the size of its captions, keyed by [CompositeLayout.title]. Returns
+/// the titles, and why a title is missing from, or does not fit, some
+/// sheets.
 ///
-/// Empty when no entry can take a sheet, so that a diff needing no title
-/// needs no Flutter either, and a render that failed leaves those sheets
-/// untitled.
-Future<Map<(int, int), img.Image>> _titles(
+/// No title when no entry can take a sheet, so that a diff needing no
+/// title needs no Flutter either; a render that failed leaves those
+/// sheets untitled.
+Future<(Map<(int, int), img.Image>, List<String>)> _titles(
   ShutterContext context,
   Project project,
   StoredRun before,
   StoredRun after,
-  String text,
-  CompositeDirection direction,
-  String dir,
-  List<String> warnings,
-) async {
+  String text, {
+  required CompositeDirection direction,
+  required String dir,
+}) async {
   final sheets = {
     for (final layout in compositeLayouts(before, after, direction: direction))
       layout.title,
   };
-  if (sheets.isEmpty) return const {};
+  if (sheets.isEmpty) {
+    return (const <(int, int), img.Image>{}, const <String>[]);
+  }
   requireFlutterTest(project);
   final sdk = context.sdk();
   final engine = context.engineFactory(sdk);
   final titles = <(int, int), img.Image>{};
+  final warnings = <String>[];
   for (final sheet in sheets) {
     final (room, fontBase) = sheet;
     // Its own directory, because the engine leaves the shot's PNG and its
@@ -150,5 +151,5 @@ Future<Map<(int, int), img.Image>> _titles(
       Directory(scratch).deleteSync(recursive: true);
     }
   }
-  return titles;
+  return (titles, warnings);
 }

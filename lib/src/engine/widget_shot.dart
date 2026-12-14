@@ -1,6 +1,6 @@
 import '../dart_literal.dart';
 import '../scan/candidate.dart';
-import 'generator.dart';
+import 'generated_source.dart';
 
 /// A widget given with `shot --widget`, shot on its own without a
 /// preview file.

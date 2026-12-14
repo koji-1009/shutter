@@ -128,8 +128,8 @@ entries:
                 before: 'a',
                 after: 'b',
                 entries: const [],
-                beforeShell: before,
-                afterShell: after,
+                beforeSetup: RunSetup(shell: before),
+                afterSetup: RunSetup(shell: after),
               ),
               null,
               sink,
@@ -169,35 +169,12 @@ entries:
           ),
         ),
       ) as YamlMap;
-      const pressed = (
-        actions: ['press text:OK'],
-        screen: false,
-        viewport: null,
-        keyboard: null,
-        keyboardTint: null,
-        networkImages: <String, RecordedFile>{},
-        semantics: false,
-        platform: ShotPlatform.android,
-        pixelRatio: defaultPixelRatio,
-        safeArea: null,
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: null,
-      );
-      const screen = (
+      const plain = RunSetup();
+      const pressed = RunSetup(actions: ['press text:OK']);
+      const screen = RunSetup(
         actions: ['press text:OK'],
         screen: true,
         viewport: (390.0, 844.0),
-        keyboard: null,
-        keyboardTint: null,
-        networkImages: <String, RecordedFile>{},
-        semantics: false,
-        platform: ShotPlatform.android,
-        pixelRatio: defaultPixelRatio,
-        safeArea: null,
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: null,
       );
       final same = await report(pressed, pressed);
       for (final key in [
@@ -217,7 +194,7 @@ entries:
       ]) {
         expect(same.containsKey(key), isFalse, reason: key);
       }
-      final pressedOnly = await report(plainSetup, pressed);
+      final pressedOnly = await report(plain, pressed);
       expect(pressedOnly['actions'], {
         'before': <Object?>[],
         'after': ['press text:OK'],
@@ -231,139 +208,43 @@ entries:
         'after': [390, 844],
       });
       expect(captured.containsKey('keyboard'), isFalse);
-      const typing = (
-        actions: <String>[],
-        screen: false,
-        viewport: null,
-        keyboard: 336.0,
-        keyboardTint: null,
-        networkImages: <String, RecordedFile>{},
-        semantics: false,
-        platform: ShotPlatform.android,
-        pixelRatio: defaultPixelRatio,
-        safeArea: null,
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: null,
-      );
-      final keyboard = await report(plainSetup, typing);
+      const typing = RunSetup(keyboard: 336.0);
+      final keyboard = await report(plain, typing);
       expect(keyboard['keyboard'], {'before': 'none', 'after': 336});
       expect(keyboard.containsKey('keyboard_tint'), isFalse);
       expect(keyboard.containsKey('network_images'), isFalse);
-      const tinted = (
-        actions: <String>[],
-        screen: false,
-        viewport: null,
-        keyboard: 336.0,
-        keyboardTint: 0xFF9E9E9E,
-        networkImages: <String, RecordedFile>{},
-        semantics: false,
-        platform: ShotPlatform.android,
-        pixelRatio: defaultPixelRatio,
-        safeArea: null,
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: null,
-      );
+      const tinted = RunSetup(keyboard: 336.0, keyboardTint: 0xFF9E9E9E);
       final tint = await report(typing, tinted);
       expect(tint.containsKey('keyboard'), isFalse);
       expect(tint['keyboard_tint'], {'before': 'none', 'after': '#FF9E9E9E'});
-      const served = (
-        actions: <String>[],
-        screen: false,
-        viewport: null,
-        keyboard: null,
-        keyboardTint: null,
+      const served = RunSetup(
         networkImages: {
           'https://example.com/a.png': (path: 'test/a.png', sha256: 'cd34'),
         },
-        semantics: false,
-        platform: ShotPlatform.android,
-        pixelRatio: defaultPixelRatio,
-        safeArea: null,
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: null,
       );
-      final images = await report(plainSetup, served);
+      final images = await report(plain, served);
       expect(images['network_images'], {
         'before': 'none',
         'after': {
           'https://example.com/a.png': {'path': 'test/a.png', 'sha256': 'cd34'},
         },
       });
-      const tree = (
-        actions: <String>[],
-        screen: false,
-        viewport: null,
-        keyboard: null,
-        keyboardTint: null,
-        networkImages: <String, RecordedFile>{},
-        semantics: true,
-        platform: ShotPlatform.android,
-        pixelRatio: defaultPixelRatio,
-        safeArea: null,
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: null,
-      );
-      final image = await report(plainSetup, tree);
+      const tree = RunSetup(semantics: true);
+      final image = await report(plain, tree);
       expect(image['image'], {'before': 'paint', 'after': 'semantics'});
       expect(image.containsKey('platform'), isFalse);
-      const ios = (
-        actions: <String>[],
-        screen: false,
-        viewport: null,
-        keyboard: null,
-        keyboardTint: null,
-        networkImages: <String, RecordedFile>{},
-        semantics: false,
-        platform: ShotPlatform.ios,
-        pixelRatio: defaultPixelRatio,
-        safeArea: null,
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: null,
-      );
-      final platform = await report(plainSetup, ios);
+      const ios = RunSetup(platform: ShotPlatform.ios);
+      final platform = await report(plain, ios);
       expect(platform['platform'], {'before': 'android', 'after': 'ios'});
       expect(platform.containsKey('image'), isFalse);
       expect(platform.containsKey('pixel_ratio'), isFalse);
-      const dense = (
-        actions: <String>[],
-        screen: false,
-        viewport: null,
-        keyboard: null,
-        keyboardTint: null,
-        networkImages: <String, RecordedFile>{},
-        semantics: false,
-        platform: ShotPlatform.android,
-        pixelRatio: 2.625,
-        safeArea: null,
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: null,
-      );
-      final ratio = await report(plainSetup, dense);
+      const dense = RunSetup(pixelRatio: 2.625);
+      final ratio = await report(plain, dense);
       expect(ratio['pixel_ratio'], {'before': 2, 'after': 2.625});
       expect(ratio.containsKey('platform'), isFalse);
       expect(ratio.containsKey('safe_area'), isFalse);
-      const notched = (
-        actions: <String>[],
-        screen: false,
-        viewport: null,
-        keyboard: null,
-        keyboardTint: null,
-        networkImages: <String, RecordedFile>{},
-        semantics: false,
-        platform: ShotPlatform.android,
-        pixelRatio: defaultPixelRatio,
-        safeArea: (59.0, 34.0),
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: null,
-      );
-      final safeArea = await report(plainSetup, notched);
+      const notched = RunSetup(safeArea: (59.0, 34.0));
+      final safeArea = await report(plain, notched);
       expect(safeArea['safe_area'], {
         'before': 'none',
         'after': [59, 34],
@@ -371,42 +252,17 @@ entries:
       expect(safeArea.containsKey('pixel_ratio'), isFalse);
       expect(safeArea.containsKey('brightness'), isFalse);
       expect(safeArea.containsKey('text_scale'), isFalse);
-      const darkLarge = (
-        actions: <String>[],
-        screen: false,
-        viewport: null,
-        keyboard: null,
-        keyboardTint: null,
-        networkImages: <String, RecordedFile>{},
-        semantics: false,
-        platform: ShotPlatform.android,
-        pixelRatio: defaultPixelRatio,
-        safeArea: null,
+      const darkLarge = RunSetup(
         brightness: ShotBrightness.dark,
         textScale: 1.3,
-        locale: null,
       );
-      final appearance = await report(plainSetup, darkLarge);
+      final appearance = await report(plain, darkLarge);
       expect(appearance['brightness'], {'before': 'light', 'after': 'dark'});
       expect(appearance['text_scale'], {'before': 1, 'after': 1.3});
       expect(appearance.containsKey('safe_area'), isFalse);
       expect(appearance.containsKey('locale'), isFalse);
-      const japanese = (
-        actions: <String>[],
-        screen: false,
-        viewport: null,
-        keyboard: null,
-        keyboardTint: null,
-        networkImages: <String, RecordedFile>{},
-        semantics: false,
-        platform: ShotPlatform.android,
-        pixelRatio: defaultPixelRatio,
-        safeArea: null,
-        brightness: ShotBrightness.light,
-        textScale: 1.0,
-        locale: 'ja-JP',
-      );
-      final locale = await report(plainSetup, japanese);
+      const japanese = RunSetup(locale: 'ja-JP');
+      final locale = await report(plain, japanese);
       expect(locale['locale'], {'before': 'default', 'after': 'ja-JP'});
       expect(locale.containsKey('brightness'), isFalse);
       // Norwegian's `no` is quoted: a YAML 1.1 reader takes `no` for false.
@@ -416,21 +272,7 @@ entries:
             before: 'a',
             after: 'b',
             entries: [],
-            afterSetup: (
-              actions: [],
-              screen: false,
-              viewport: null,
-              keyboard: null,
-              keyboardTint: null,
-              networkImages: {},
-              semantics: false,
-              platform: ShotPlatform.android,
-              pixelRatio: defaultPixelRatio,
-              safeArea: null,
-              brightness: ShotBrightness.light,
-              textScale: 1,
-              locale: 'no',
-            ),
+            afterSetup: RunSetup(locale: 'no'),
           ),
           null,
           sink,

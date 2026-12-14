@@ -1,11 +1,10 @@
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 
+import '../context.dart';
 import '../shutter_exception.dart';
 import '../version.dart';
-
 import 'agent_text.dart';
-import 'context.dart';
 import 'diff_command.dart';
 import 'doctor_command.dart';
 import 'init_command.dart';

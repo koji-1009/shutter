@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:shutter/shutter.dart';
+import 'package:shutter/src/api/results.dart' show shotRun;
 import 'package:shutter/src/api/shoot.dart';
-import 'package:shutter/src/api/shot.dart' show shotRun;
 import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/run_store.dart';
 import 'package:test/test.dart';
@@ -51,21 +51,23 @@ void main() {
           imports: ['lib/ui/b.dart', 'package:flutter/material.dart'],
           size: LogicalSize(200, 56.5),
         ),
-        settle: const Duration(milliseconds: 700),
-        actions: const [
-          ShotAction.tap(ShotTarget.text('Open')),
-          ShotAction.enter(ShotTarget.label('Email'), 'a@example.com'),
-          ShotAction.hover(ShotTarget.type('DropdownButton<String>')),
-        ],
-        capture: const ScreenCapture(viewport: LogicalSize(390, 844)),
-        keyboard: const Keyboard(336, tint: 0xFF9E9E9E),
-        networkImages: {'https://example.com/a.png': 'test/images/a.png'},
-        platform: ShotPlatform.ios,
-        pixelRatio: 3,
-        safeArea: const SafeAreaInsets(top: 59, bottom: 34),
-        brightness: ShotBrightness.dark,
-        textScale: 1.3,
-        locale: 'zh_hant_tw',
+        const ShotOptions(
+          settle: Duration(milliseconds: 700),
+          actions: [
+            ShotAction.tap(ShotTarget.text('Open')),
+            ShotAction.enter(ShotTarget.label('Email'), 'a@example.com'),
+            ShotAction.hover(ShotTarget.type('DropdownButton<String>')),
+          ],
+          capture: ScreenCapture(viewport: LogicalSize(390, 844)),
+          keyboard: Keyboard(336, tint: 0xFF9E9E9E),
+          networkImages: {'https://example.com/a.png': 'test/images/a.png'},
+          platform: ShotPlatform.ios,
+          pixelRatio: 3,
+          safeArea: SafeAreaInsets(top: 59, bottom: 34),
+          brightness: ShotBrightness.dark,
+          textScale: 1.3,
+          locale: 'zh_hant_tw',
+        ),
       );
       final run = shotRun(stored);
       final dir = p.join(root, '.dart_tool', 'shutter', 'runs', run.id);
@@ -118,25 +120,22 @@ void main() {
         'enter label:Email=a@example.com',
         'hover type:DropdownButton<String>',
       ]);
-      expect((request.screen, request.viewport), (true, (390.0, 844.0)));
-      expect((request.keyboard, request.keyboardTint), (336.0, 0xFF9E9E9E));
-      expect(request.networkImages, {
-        'https://example.com/a.png': p.join(root, 'test', 'images', 'a.png'),
+      final asked = request.setup;
+      expect((asked.screen, asked.viewport), (true, (390.0, 844.0)));
+      expect((asked.keyboard, asked.keyboardTint), (336.0, 0xFF9E9E9E));
+      expect(asked.networkImages.map((url, file) => MapEntry(url, file.path)), {
+        'https://example.com/a.png': 'test/images/a.png',
       });
-      expect((request.platform, request.semantics), (ShotPlatform.ios, false));
-      expect(request.pixelRatio, 3);
-      expect(request.safeArea, (59.0, 34.0));
+      expect((asked.platform, asked.semantics), (ShotPlatform.ios, false));
+      expect(asked.pixelRatio, 3);
+      expect(asked.safeArea, (59.0, 34.0));
       final setup = RunManifest.read(dir).setup;
       expect((setup.platform, setup.pixelRatio), (ShotPlatform.ios, 3));
       expect(setup.safeArea, (59.0, 34.0));
-      expect(
-        (request.brightness, request.textScale),
-        (ShotBrightness.dark, 1.3),
-      );
+      expect((asked.brightness, asked.textScale), (ShotBrightness.dark, 1.3));
       expect((setup.brightness, setup.textScale), (ShotBrightness.dark, 1.3));
       // Each code in its usual case, joined as a language tag.
-      expect(request.locale, ('zh', 'Hant', 'TW'));
-      expect(setup.locale, 'zh-Hant-TW');
+      expect((asked.locale, setup.locale), ('zh-Hant-TW', 'zh-Hant-TW'));
     },
   );
 
@@ -147,9 +146,9 @@ void main() {
     final stored = await shoot(
       fakeContext(root, engine: engine),
       const WidgetExpression('B()'),
-      locale: 'iw-BU',
+      const ShotOptions(locale: 'iw-BU'),
     );
-    expect(engine.requests.single.locale, ('he', null, 'MM'));
+    expect(engine.requests.single.setup.locale, 'he-MM');
     expect(stored.manifest.setup.locale, 'he-MM');
   });
 
@@ -182,10 +181,12 @@ void main() {
       await shoot(
         fakeContext(root, engine: engine),
         const PreviewFiles(['lib/preview/a.dart']),
-        capture: const ScreenCapture(),
-        keyboard: const Keyboard(300),
-        semantics: true,
-        onProgress: events.add,
+        ShotOptions(
+          capture: const ScreenCapture(),
+          keyboard: const Keyboard(300),
+          semantics: true,
+          onProgress: events.add,
+        ),
       ),
     );
     expect(run.shots, isEmpty);
@@ -196,13 +197,14 @@ void main() {
     final request = engine.requests.single;
     expect(request.libraries.single.file, 'lib/preview/a.dart');
     expect(request.onProgress, isNotNull);
-    expect((request.screen, request.viewport), (true, null));
-    expect((request.keyboard, request.keyboardTint), (300.0, null));
-    expect(request.semantics, isTrue);
-    expect(request.pixelRatio, defaultPixelRatio);
-    expect(request.safeArea, isNull);
-    expect((request.brightness, request.textScale), (ShotBrightness.light, 1));
-    expect(request.locale, isNull);
+    final setup = request.setup;
+    expect((setup.screen, setup.viewport), (true, null));
+    expect((setup.keyboard, setup.keyboardTint), (300.0, null));
+    expect(setup.semantics, isTrue);
+    expect(setup.pixelRatio, defaultPixelRatio);
+    expect(setup.safeArea, isNull);
+    expect((setup.brightness, setup.textScale), (ShotBrightness.light, 1));
+    expect(setup.locale, isNull);
 
     final unbounded = FakeEngine(const []);
     await shoot(
@@ -211,7 +213,7 @@ void main() {
     );
     final widget = unbounded.requests.single.widget!;
     expect((widget.size, widget.unbounded), (null, true));
-    expect(unbounded.requests.single.screen, isFalse);
+    expect(unbounded.requests.single.setup.screen, isFalse);
 
     final width = FakeEngine(const []);
     await shoot(
@@ -242,15 +244,17 @@ void main() {
     }) => shoot(
       fakeContext(root),
       subject,
-      settle: settle,
-      actions: actions,
-      capture: capture,
-      keyboard: keyboard,
-      pixelRatio: pixelRatio,
-      safeArea: safeArea,
-      textScale: textScale,
-      locale: locale,
-      semantics: semantics,
+      ShotOptions(
+        settle: settle,
+        actions: actions,
+        capture: capture,
+        keyboard: keyboard,
+        pixelRatio: pixelRatio,
+        safeArea: safeArea,
+        textScale: textScale,
+        locale: locale,
+        semantics: semantics,
+      ),
     );
     await expectLater(
       run(settle: const Duration(milliseconds: -1)),
@@ -368,7 +372,9 @@ void main() {
       shoot(
         fakeContext(createProject()),
         const WidgetExpression('A()'),
-        networkImages: {'https://example.com/a.png': 'nope.png'},
+        const ShotOptions(
+          networkImages: {'https://example.com/a.png': 'nope.png'},
+        ),
       ),
       throwsA(
         isA<ShutterException>().having((e) => e.exitCode, 'exitCode', 66),

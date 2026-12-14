@@ -1,12 +1,14 @@
+/// @docImport 'shot.dart';
+library;
+
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../cli/context.dart';
+import '../context.dart';
 import '../project/flutter_sdk.dart';
 import '../project/project.dart';
 import '../shutter_exception.dart';
-import 'shot.dart';
 
 /// Oldest Flutter release with `package:flutter/widget_previews.dart` in
 /// the shape shutter generates code for.
@@ -118,9 +120,7 @@ List<DoctorCheck> _projectChecks(ShutterContext context, String? shell) {
   } on ShutterException catch (e) {
     return [DoctorCheck(CheckLevel.fail, e.message)];
   }
-  final given = shell == null
-      ? null
-      : p.normalize(p.join(context.workingDirectory, shell));
+  final given = shell == null ? null : context.resolve(shell);
   return [
     DoctorCheck(CheckLevel.ok, 'project ${project.name} at ${project.root}'),
     if (given != null)

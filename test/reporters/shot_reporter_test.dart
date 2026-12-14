@@ -83,7 +83,7 @@ shots:
       const RunManifest(
         run: 'r',
         shots: [],
-        setup: (
+        setup: RunSetup(
           actions: ['tap text:Open', 'press key:save'],
           screen: true,
           viewport: (390, 844),
@@ -126,25 +126,7 @@ shots:
       ),
     );
     final screenOnly = await render(
-      const RunManifest(
-        run: 'r',
-        shots: [],
-        setup: (
-          actions: [],
-          screen: true,
-          viewport: null,
-          keyboard: null,
-          keyboardTint: null,
-          networkImages: {},
-          semantics: false,
-          platform: ShotPlatform.android,
-          pixelRatio: defaultPixelRatio,
-          safeArea: null,
-          brightness: ShotBrightness.light,
-          textScale: 1,
-          locale: null,
-        ),
-      ),
+      const RunManifest(run: 'r', shots: [], setup: RunSetup(screen: true)),
     );
     expect(screenOnly, contains('shell: default\ncapture: screen\nsummary:'));
   });

@@ -42,20 +42,10 @@ void main() {
         run: 'pressed',
         shots: [],
         shell: (path: 'lib/preview/shell.dart', sha256: '1f2e'),
-        setup: (
+        setup: RunSetup(
           actions: ['press text:OK'],
           screen: true,
           viewport: (390, 844),
-          keyboard: null,
-          keyboardTint: null,
-          networkImages: {},
-          semantics: false,
-          platform: ShotPlatform.android,
-          pixelRatio: defaultPixelRatio,
-          safeArea: null,
-          brightness: ShotBrightness.light,
-          textScale: 1,
-          locale: null,
         ),
       )..write(dir),
     );

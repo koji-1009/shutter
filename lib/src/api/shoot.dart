@@ -166,10 +166,24 @@ Future<StoredRun> shoot(
   }
   // Hashed before rendering, so the record is the file that was shot.
   final shellRecord = shellPath == null ? null : _record(project, shellPath);
-  final imageRecords = {
-    for (final MapEntry(key: url, value: path) in imagePaths.entries)
-      url: _record(project, path),
-  };
+  final setup = RunSetup(
+    actions: [for (final action in actions) action.label],
+    screen: capture is ScreenCapture,
+    viewport: viewport,
+    keyboard: keyboard?.height,
+    keyboardTint: keyboard?.tint,
+    networkImages: {
+      for (final MapEntry(key: url, value: path) in imagePaths.entries)
+        url: _record(project, path),
+    },
+    semantics: semantics,
+    platform: platform,
+    pixelRatio: pixelRatio,
+    safeArea: insets,
+    brightness: brightness,
+    textScale: textScale,
+    locale: codes == null ? null : languageTag(codes),
+  );
   final runDir = createTimestampDir(project.runsDir, context.clock());
   final engine = context.engineFactory(sdk);
   final shots = await engine.capture(
@@ -180,18 +194,9 @@ Future<StoredRun> shoot(
       settleMs: settle.inMilliseconds,
       widget: widget,
       shell: shellPath,
+      setup: setup,
       actions: actions,
-      screen: capture is ScreenCapture,
-      viewport: viewport,
-      keyboard: keyboard?.height,
-      keyboardTint: keyboard?.tint,
       networkImages: imagePaths,
-      semantics: semantics,
-      platform: platform,
-      pixelRatio: pixelRatio,
-      safeArea: insets,
-      brightness: brightness,
-      textScale: textScale,
       locale: codes,
       onProgress: onProgress,
     ),
@@ -200,21 +205,7 @@ Future<StoredRun> shoot(
     run: p.basename(runDir),
     shots: [...shots]..sort(Shot.bySource),
     shell: shellRecord,
-    setup: (
-      actions: [for (final action in actions) action.label],
-      screen: capture is ScreenCapture,
-      viewport: viewport,
-      keyboard: keyboard?.height,
-      keyboardTint: keyboard?.tint,
-      networkImages: imageRecords,
-      semantics: semantics,
-      platform: platform,
-      pixelRatio: pixelRatio,
-      safeArea: insets,
-      brightness: brightness,
-      textScale: textScale,
-      locale: codes == null ? null : languageTag(codes),
-    ),
+    setup: setup,
   )..write(runDir);
   return StoredRun(runDir, manifest);
 }

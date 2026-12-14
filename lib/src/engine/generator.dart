@@ -138,6 +138,7 @@ String helperLibrary({
 /// Source of `shutter_test.dart`.
 String mainSource(List<String> helpers, GeneratorConfig config) {
   final request = config.request;
+  final setup = request.setup;
   final project = request.project;
   final shell = request.shell;
   final buffer = StringBuffer(generatedHeader)..writeln();
@@ -172,14 +173,14 @@ String mainSource(List<String> helpers, GeneratorConfig config) {
     }
     buffer.writeln('      ],');
   }
-  if (request.screen) buffer.writeln('      screen: true,');
-  if (request.viewport case (final width, final height)?) {
+  if (setup.screen) buffer.writeln('      screen: true,');
+  if (setup.viewport case (final width, final height)?) {
     buffer.writeln('      viewport: ($width, $height),');
   }
-  if (request.keyboard case final keyboard?) {
+  if (setup.keyboard case final keyboard?) {
     buffer.writeln('      keyboard: $keyboard,');
   }
-  if (request.keyboardTint case final tint?) {
+  if (setup.keyboardTint case final tint?) {
     buffer.writeln('      keyboardTint: ${colorLiteral(tint)},');
   }
   if (request.networkImages.isNotEmpty) {
@@ -189,21 +190,21 @@ String mainSource(List<String> helpers, GeneratorConfig config) {
     }
     buffer.writeln('      },');
   }
-  if (request.semantics) buffer.writeln('      semantics: true,');
-  if (request.platform != ShotPlatform.android) {
-    buffer.writeln('      platform: .${request.platform.targetPlatform},');
+  if (setup.semantics) buffer.writeln('      semantics: true,');
+  if (setup.platform != ShotPlatform.android) {
+    buffer.writeln('      platform: .${setup.platform.targetPlatform},');
   }
-  if (request.pixelRatio != defaultPixelRatio) {
-    buffer.writeln('      pixelRatio: ${request.pixelRatio},');
+  if (setup.pixelRatio != defaultPixelRatio) {
+    buffer.writeln('      pixelRatio: ${setup.pixelRatio},');
   }
-  if (request.safeArea case (final top, final bottom)?) {
+  if (setup.safeArea case (final top, final bottom)?) {
     buffer.writeln('      safeArea: ($top, $bottom),');
   }
-  if (request.brightness != ShotBrightness.light) {
-    buffer.writeln('      brightness: .${request.brightness.name},');
+  if (setup.brightness != ShotBrightness.light) {
+    buffer.writeln('      brightness: .${setup.brightness.name},');
   }
-  if (request.textScale != 1) {
-    buffer.writeln('      textScale: ${request.textScale},');
+  if (setup.textScale != 1) {
+    buffer.writeln('      textScale: ${setup.textScale},');
   }
   if (request.locale case (final language, final script, final country)?) {
     final codes = [

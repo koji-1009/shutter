@@ -22,46 +22,17 @@ class const CaptureRequest({
   /// Absolute path of the shell file, or null for the default shell.
   final String? shell,
 
+  /// What the run does to every preview besides rendering it, as the
+  /// run's manifest records it. Its actions, network images, and locale
+  /// are taken in the engine's form from [actions], [networkImages], and
+  /// [locale].
+  final RunSetup setup = const RunSetup(),
+
   /// Performed on every preview before the capture, in order.
   final List<ShotAction> actions = const [],
 
-  /// Capture the whole viewport, overlays included, rather than the
-  /// preview.
-  final bool screen = false,
-
-  /// Logical viewport replacing the one the preview's size gives.
-  final (double, double)? viewport,
-
-  /// Logical height of an on-screen keyboard, reported to the app as the
-  /// bottom view inset.
-  final double? keyboard,
-
-  /// ARGB color the keyboard's area is painted in; none leaves it as the
-  /// app paints it.
-  final int? keyboardTint,
-
   /// Absolute path of the file served for each `--network-image` URL.
   final Map<String, String> networkImages = const {},
-
-  /// Draw the semantics tree of what is captured instead of what the app
-  /// paints.
-  final bool semantics = false,
-
-  /// The platform the app is drawn as.
-  final ShotPlatform platform = ShotPlatform.android,
-
-  /// The device pixel ratio the app is drawn at: pixels of the PNG per
-  /// logical pixel.
-  final double pixelRatio = defaultPixelRatio,
-
-  /// Logical safe area insets, top and bottom, reported to the app as the
-  /// view padding.
-  final (double, double)? safeArea,
-
-  /// The platform brightness and text scale reported to every preview
-  /// that sets none.
-  final ShotBrightness brightness = ShotBrightness.light,
-  final double textScale = 1,
 
   /// The locale reported as the device's: language, script, and country
   /// codes.

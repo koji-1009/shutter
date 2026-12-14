@@ -131,30 +131,55 @@ const double defaultPixelRatio = 2;
 /// a preview's own `brightness` wins. `flutter test` reports light.
 enum ShotBrightness { light, dark }
 
-/// What a run did to every preview besides rendering it: the actions
-/// performed before the capture, whether the whole viewport was
-/// captured, the `--viewport`, the `--keyboard` height and its
-/// `--keyboard-tint` (ARGB), the file served for each `--network-image`
-/// URL, whether the images are of the semantics tree
-/// (`shutter semantics`) rather than of what the app paints, the
-/// `--platform` the app was drawn as, the `--pixel-ratio` it was drawn
-/// at, the `--safe-area` insets, top and bottom, the `--brightness` and
-/// `--text-scale` reported to every preview that sets none, and the
-/// `--locale` reported as the device's, as a language tag (`ja-JP`).
-typedef RunSetup = ({
-  List<String> actions,
-  bool screen,
-  (double, double)? viewport,
-  double? keyboard,
-  int? keyboardTint,
-  Map<String, RecordedFile> networkImages,
-  bool semantics,
-  ShotPlatform platform,
-  double pixelRatio,
-  (double, double)? safeArea,
-  ShotBrightness brightness,
-  double textScale,
-  String? locale,
+/// What a run did to every preview besides rendering it, as its manifest
+/// records it; the defaults are a run of the preview alone, without
+/// actions.
+class const RunSetup({
+  /// Each action performed before the capture, as given (`tap text:Save`).
+  final List<String> actions = const [],
+
+  /// Whether the whole viewport was captured, overlays included, rather
+  /// than the preview.
+  final bool screen = false,
+
+  /// Logical viewport replacing the one the preview's size gives
+  /// (`--viewport`).
+  final (double, double)? viewport,
+
+  /// Logical height of an on-screen keyboard, reported to the app as the
+  /// bottom view inset (`--keyboard`).
+  final double? keyboard,
+
+  /// ARGB color the keyboard's area is painted in; none leaves it as the
+  /// app paints it (`--keyboard-tint`).
+  final int? keyboardTint,
+
+  /// The file served for each `--network-image` URL.
+  final Map<String, RecordedFile> networkImages = const {},
+
+  /// Whether the images are of the semantics tree (`shutter semantics`)
+  /// rather than of what the app paints.
+  final bool semantics = false,
+
+  /// The platform the app is drawn as (`--platform`).
+  final ShotPlatform platform = ShotPlatform.android,
+
+  /// The device pixel ratio the app is drawn at: pixels of the PNG per
+  /// logical pixel (`--pixel-ratio`).
+  final double pixelRatio = defaultPixelRatio,
+
+  /// Logical safe area insets, top and bottom, reported to the app as the
+  /// view padding (`--safe-area`).
+  final (double, double)? safeArea,
+
+  /// The platform brightness and text scale reported to every preview
+  /// that sets none (`--brightness`, `--text-scale`).
+  final ShotBrightness brightness = ShotBrightness.light,
+  final double textScale = 1,
+
+  /// The locale reported as the device's, as a language tag (`ja-JP`)
+  /// (`--locale`).
+  final String? locale,
 });
 
 /// [argb] as `#AARRGGBB`.
@@ -163,23 +188,6 @@ String colorHex(int argb) =>
 
 /// [argb] as the Dart literal `0xAARRGGBB`.
 String colorLiteral(int argb) => '0x${colorHex(argb).substring(1)}';
-
-/// The setup of a run shot without actions, of the preview alone.
-const RunSetup plainSetup = (
-  actions: [],
-  screen: false,
-  viewport: null,
-  keyboard: null,
-  keyboardTint: null,
-  networkImages: {},
-  semantics: false,
-  platform: ShotPlatform.android,
-  pixelRatio: defaultPixelRatio,
-  safeArea: null,
-  brightness: ShotBrightness.light,
-  textScale: 1,
-  locale: null,
-);
 
 RecordedFile? _recordedFile(Object? json) => switch (json) {
   {'path': final String path, 'sha256': final String sha256} => (
@@ -204,7 +212,7 @@ class const RunManifest({
   final ShellFile? shell,
 
   /// What the run did besides rendering; see [RunSetup].
-  final RunSetup setup = plainSetup,
+  final RunSetup setup = const RunSetup(),
 }) {
   factory RunManifest.fromJson(Map<String, Object?> json) => RunManifest(
     run: json['run'] as String,
@@ -213,7 +221,7 @@ class const RunManifest({
         Shot.fromJson(shot as Map<String, Object?>),
     ],
     shell: _recordedFile(json['shell']),
-    setup: (
+    setup: RunSetup(
       actions: [...?(json['actions'] as List<Object?>?)?.cast<String>()],
       screen: json['capture'] == 'screen',
       viewport: switch (json['viewport']) {
@@ -264,7 +272,7 @@ class const RunManifest({
   int get exitCode => shots.any((s) => s.status == ShotStatus.error) ? 2 : 0;
 
   Map<String, Object?> toJson() {
-    final (
+    final RunSetup(
       :actions,
       :screen,
       :viewport,

@@ -44,8 +44,8 @@ class const RunDiff({
   final ShellFile? afterShell,
 
   /// The actions and capture of each run.
-  final RunSetup beforeSetup = plainSetup,
-  final RunSetup afterSetup = plainSetup,
+  final RunSetup beforeSetup = const RunSetup(),
+  final RunSetup afterSetup = const RunSetup(),
 }) {
   /// Count per status, every status present.
   Map<DiffStatus, int> get summary => {

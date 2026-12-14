@@ -76,7 +76,7 @@ void main() {
     const RunManifest(
       run: 'r',
       shots: [],
-      setup: (
+      setup: RunSetup(
         actions: ['tap text:Open', 'press key:save'],
         screen: true,
         viewport: (390, 844.5),

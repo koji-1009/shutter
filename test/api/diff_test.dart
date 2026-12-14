@@ -21,7 +21,7 @@ void main() {
     List<Shot> shots, {
     List<int> rgba = const [0, 0, 0, 255],
     ShellFile? shell,
-    RunSetup setup = plainSetup,
+    RunSetup setup = const RunSetup(),
   }) {
     final dir = p.join(project.runsDir, id);
     Directory(dir).createSync(recursive: true);
@@ -79,7 +79,7 @@ void main() {
       ],
       rgba: [255, 255, 255, 255],
       shell: (path: 'lib/preview/shell.dart', sha256: 'abc'),
-      setup: (
+      setup: const RunSetup(
         actions: ['tap text:Open'],
         screen: true,
         viewport: (390, 844),

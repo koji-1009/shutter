@@ -120,21 +120,19 @@ void main() {
         'enter label:Email=a@example.com',
         'hover type:DropdownButton<String>',
       ]);
-      expect((request.screen, request.viewport), (true, (390.0, 844.0)));
-      expect((request.keyboard, request.keyboardTint), (336.0, 0xFF9E9E9E));
+      final asked = request.setup;
+      expect((asked.screen, asked.viewport), (true, (390.0, 844.0)));
+      expect((asked.keyboard, asked.keyboardTint), (336.0, 0xFF9E9E9E));
       expect(request.networkImages, {
         'https://example.com/a.png': p.join(root, 'test', 'images', 'a.png'),
       });
-      expect((request.platform, request.semantics), (ShotPlatform.ios, false));
-      expect(request.pixelRatio, 3);
-      expect(request.safeArea, (59.0, 34.0));
+      expect((asked.platform, asked.semantics), (ShotPlatform.ios, false));
+      expect(asked.pixelRatio, 3);
+      expect(asked.safeArea, (59.0, 34.0));
       final setup = RunManifest.read(dir).setup;
       expect((setup.platform, setup.pixelRatio), (ShotPlatform.ios, 3));
       expect(setup.safeArea, (59.0, 34.0));
-      expect(
-        (request.brightness, request.textScale),
-        (ShotBrightness.dark, 1.3),
-      );
+      expect((asked.brightness, asked.textScale), (ShotBrightness.dark, 1.3));
       expect((setup.brightness, setup.textScale), (ShotBrightness.dark, 1.3));
       // Each code in its usual case, joined as a language tag.
       expect(request.locale, ('zh', 'Hant', 'TW'));
@@ -200,13 +198,14 @@ void main() {
     final request = engine.requests.single;
     expect(request.libraries.single.file, 'lib/preview/a.dart');
     expect(request.onProgress, isNotNull);
-    expect((request.screen, request.viewport), (true, null));
-    expect((request.keyboard, request.keyboardTint), (300.0, null));
-    expect(request.semantics, isTrue);
-    expect(request.pixelRatio, defaultPixelRatio);
-    expect(request.safeArea, isNull);
-    expect((request.brightness, request.textScale), (ShotBrightness.light, 1));
-    expect(request.locale, isNull);
+    final setup = request.setup;
+    expect((setup.screen, setup.viewport), (true, null));
+    expect((setup.keyboard, setup.keyboardTint), (300.0, null));
+    expect(setup.semantics, isTrue);
+    expect(setup.pixelRatio, defaultPixelRatio);
+    expect(setup.safeArea, isNull);
+    expect((setup.brightness, setup.textScale), (ShotBrightness.light, 1));
+    expect((request.locale, setup.locale), (null, null));
 
     final unbounded = FakeEngine(const []);
     await shoot(
@@ -215,7 +214,7 @@ void main() {
     );
     final widget = unbounded.requests.single.widget!;
     expect((widget.size, widget.unbounded), (null, true));
-    expect(unbounded.requests.single.screen, isFalse);
+    expect(unbounded.requests.single.setup.screen, isFalse);
 
     final width = FakeEngine(const []);
     await shoot(

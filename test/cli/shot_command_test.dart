@@ -300,11 +300,12 @@ void main() {
     ], fakeContext(root, engine: engine));
     expect(result.exitCode, 0, reason: result.stderr);
     final request = engine.requests.single;
-    expect((request.brightness, request.textScale), (ShotBrightness.dark, 1.3));
+    final asked = request.setup;
+    expect((asked.brightness, asked.textScale), (ShotBrightness.dark, 1.3));
     expect(request.locale, ('ja', null, 'JP'));
-    expect(request.platform, ShotPlatform.ios);
-    expect(request.pixelRatio, 2.625);
-    expect(request.safeArea, (59.0, 34.5));
+    expect(asked.platform, ShotPlatform.ios);
+    expect(asked.pixelRatio, 2.625);
+    expect(asked.safeArea, (59.0, 34.5));
     expect(
       [
         for (final action in request.actions)
@@ -318,9 +319,9 @@ void main() {
         (ActionKind.press, TargetKind.key, 'save', null),
       ],
     );
-    expect((request.screen, request.viewport), (true, (390.0, 844.0)));
-    expect(request.keyboard, 336.5);
-    expect(request.keyboardTint, 0xFF9E9E9E);
+    expect((asked.screen, asked.viewport), (true, (390.0, 844.0)));
+    expect(asked.keyboard, 336.5);
+    expect(asked.keyboardTint, 0xFF9E9E9E);
     final report = loadYaml(result.stdout) as YamlMap;
     const labels = [
       'tap text:Open, then close',
@@ -364,17 +365,15 @@ void main() {
         'type:TextField',
       ], fakeContext(root, engine: held));
       final request = held.requests.single;
+      final setup = request.setup;
       expect(request.actions.single.kind, kind);
-      expect((request.screen, request.viewport), (false, null));
-      expect(request.keyboard, isNull);
-      expect(request.keyboardTint, isNull);
-      expect(request.platform, ShotPlatform.android);
-      expect(request.pixelRatio, defaultPixelRatio);
-      expect(request.safeArea, isNull);
-      expect(
-        (request.brightness, request.textScale),
-        (ShotBrightness.light, 1),
-      );
+      expect((setup.screen, setup.viewport), (false, null));
+      expect(setup.keyboard, isNull);
+      expect(setup.keyboardTint, isNull);
+      expect(setup.platform, ShotPlatform.android);
+      expect(setup.pixelRatio, defaultPixelRatio);
+      expect(setup.safeArea, isNull);
+      expect((setup.brightness, setup.textScale), (ShotBrightness.light, 1));
       expect(request.locale, isNull);
     }
   });
@@ -430,9 +429,9 @@ void main() {
     ], fakeContext(root, engine: engine));
     expect(result.exitCode, 0, reason: result.stderr);
     final request = engine.requests.single;
-    expect(request.semantics, isTrue);
+    expect(request.setup.semantics, isTrue);
     expect(request.actions.single.label, 'tap text:Open');
-    expect((request.screen, request.keyboard), (true, 336.0));
+    expect((request.setup.screen, request.setup.keyboard), (true, 336.0));
     final report = loadYaml(result.stdout) as YamlMap;
     expect(report['image'], 'semantics');
     expect(RunManifest.read(report['run'] as String).setup.semantics, isTrue);
@@ -443,7 +442,7 @@ void main() {
       '--widget',
       'A()',
     ], fakeContext(root, engine: shot));
-    expect(shot.requests.single.semantics, isFalse);
+    expect(shot.requests.single.setup.semantics, isFalse);
     expect((loadYaml(painted.stdout) as YamlMap).containsKey('image'), isFalse);
 
     // The keyboard is not in the semantics tree, so neither is its tint.
@@ -657,7 +656,7 @@ void main() {
       '--keyboard-tint',
       '809e9e9e',
     ], fakeContext(createProject(), engine: translucent));
-    expect(translucent.requests.single.keyboardTint, 0x809E9E9E);
+    expect(translucent.requests.single.setup.keyboardTint, 0x809E9E9E);
     final noKeyboard = await run([
       '--widget',
       'x',

@@ -279,7 +279,8 @@ Future<void> _capture(
   // highlight strategy.
   final releases = <Future<void> Function()>[];
   try {
-    final viewport = _configureView(tester, config, preview);
+    final fixed = _fixedSize(preview);
+    final viewport = _configureView(tester, config, preview, fixed);
     final key = GlobalKey();
     await tester.pumpWidget(
       _tree(
@@ -288,6 +289,7 @@ Future<void> _capture(
         preview,
         shell,
         key: key,
+        fixed: fixed,
         viewport: viewport,
         resolved: (r) => resolver = r,
       ),
@@ -377,34 +379,31 @@ class _ShotScope(final ShutterEntry entry) {
   /// error's: the CLI downloads them all before shooting again.
   final missingFonts = <String>{};
 
-  late final bool _shadows;
-  late final TargetPlatform? _platform;
-  late final FlutterExceptionHandler? _onError;
-  late final DebugPrintCallback _print;
+  // What begin replaces, for end to restore.
+  final bool _shadows = debugDisableShadows;
+  final TargetPlatform? _platform = debugDefaultTargetPlatformOverride;
+  final FlutterExceptionHandler? _onError = FlutterError.onError;
+  final DebugPrintCallback _print = debugPrint;
 
   void begin(ShutterConfig config) {
     // flutter_test paints an elevation as a solid outline in place of its
     // shadow; a device paints the shadow. The binding checks the flag is
     // restored when the test ends.
-    _shadows = debugDisableShadows;
     debugDisableShadows = false;
     // What defaultTargetPlatform reports, and so the platform a theme, a
     // page transition, or an adaptive widget follows. The binding checks
     // it is restored too.
-    _platform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = config.platform;
-    final previous = _onError = FlutterError.onError;
     FlutterError.onError = (details) {
       firstError ??= _errorFields(entry, details);
       _noteMissingFonts(details.exceptionAsString());
-      previous?.call(details);
+      _onError?.call(details);
     };
     // google_fonts 8.2 and later report a font that fails to load only
     // through debugPrint; the text is still drawn, in another font. Its
     // public GoogleFonts.pendingFonts() cannot tell: under flutter_test
     // the load fails within the first pumpWidget and a failed load leaves
     // the pending set when it completes.
-    final previousPrint = _print = debugPrint;
     debugPrint = (message, {wrapWidth}) {
       if (message != null && _noteMissingFonts(message)) {
         firstError ??= {
@@ -412,7 +411,7 @@ class _ShotScope(final ShutterEntry entry) {
           ..._entryAt(entry),
         };
       }
-      previousPrint(message, wrapWidth: wrapWidth);
+      _print(message, wrapWidth: wrapWidth);
     };
   }
 
@@ -445,13 +444,15 @@ class _ShotScope(final ShutterEntry entry) {
 
 /// Sets the view up as the run's device for [preview]: its size and
 /// pixel ratio, its keyboard and safe area insets, and the brightness,
-/// text scale, and locale it reports. Returns the logical viewport.
+/// text scale, and locale it reports. [fixed] is the [_fixedSize] of
+/// [preview]. Returns the logical viewport.
 Size _configureView(
   WidgetTester tester,
   ShutterConfig config,
   Preview preview,
+  (double?, double?) fixed,
 ) {
-  final (width, height) = _fixedSize(preview);
+  final (width, height) = fixed;
   final viewport = switch (config.viewport) {
     (final width, final height)? => Size(width, height),
     null => Size(
@@ -504,18 +505,20 @@ Size _configureView(
 
 /// The tree [entry] is shot in, in a [viewport]: [preview]'s wrapper,
 /// theme, and localizations, and the shell, around the preview under a
-/// repaint boundary keyed [key]. [resolved] is told of the localizations'
-/// resolver as soon as there is one, for the caller to dispose of.
+/// repaint boundary keyed [key], sized to [fixed], the [_fixedSize] of
+/// [preview]. [resolved] is told of the localizations' resolver as soon
+/// as there is one, for the caller to dispose of.
 Widget _tree(
   ShutterConfig config,
   ShutterEntry entry,
   Preview preview,
   Widget Function(Widget)? shell, {
   required GlobalKey key,
+  required (double?, double?) fixed,
   required Size viewport,
   required void Function(LocalizationsResolver resolver) resolved,
 }) {
-  final (width, height) = _fixedSize(preview);
+  final (width, height) = fixed;
   final keyboard = config.keyboard;
   final tint = config.keyboardTint;
   Widget child = _subject(entry);

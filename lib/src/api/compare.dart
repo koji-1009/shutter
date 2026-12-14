@@ -46,7 +46,8 @@ Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
     DiffComposite(:final direction, title: final title?) => await _titles(
       context,
       project,
-      (beforeRun, afterRun),
+      beforeRun,
+      afterRun,
       title,
       direction: direction,
       dir: dir!,
@@ -76,12 +77,12 @@ Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
 Future<(Map<(int, int), img.Image>, List<String>)> _titles(
   ShutterContext context,
   Project project,
-  (StoredRun, StoredRun) runs,
+  StoredRun before,
+  StoredRun after,
   String text, {
   required CompositeDirection direction,
   required String dir,
 }) async {
-  final (before, after) = runs;
   final sheets = {
     for (final layout in compositeLayouts(before, after, direction: direction))
       layout.title,

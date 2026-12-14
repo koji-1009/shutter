@@ -1,16 +1,13 @@
-import 'dart:io';
-
-import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
-import 'package:path/path.dart' as p;
 
 import '../project/project.dart';
 import '../shutter_exception.dart';
+import 'analysis.dart';
 import 'candidate.dart';
 
 /// The library declaring `Preview` and `MultiPreview`.
@@ -35,7 +32,7 @@ class Scanner(
   /// may shoot many times.
   Future<List<SourceLibrary>> scan(List<String> paths) async {
     if (paths.isEmpty) return const [];
-    final analysis = await _Analysis.begin(project, sdkPath);
+    final analysis = await ScanAnalysis.begin(project, sdkPath);
     try {
       final libraries = <SourceLibrary>[];
       for (final path in paths.toSet()) {
@@ -66,123 +63,6 @@ class Scanner(
   }
 }
 
-/// The analysis of one project, kept between scans in this process.
-class _Analysis(
-  /// What it was built from; a scan with another key builds anew.
-  final String key,
-  final AnalysisContextCollection collection,
-) {
-  /// The analysis of the project scanned last.
-  static _Analysis? _last;
-
-  /// Begins a scan of [project] with the last analysis, when it was built
-  /// from the same project, SDK, package config, and analysis options,
-  /// told of every file that changed since; else with a new one, the last
-  /// one disposed of once its scans end. [end] ends the scan.
-  static Future<_Analysis> begin(Project project, String sdkPath) async {
-    String version(String path) => switch (_version(path)) {
-      (final modified, final size) => '$modified $size',
-      null => '-',
-    };
-
-    final key = [
-      project.root,
-      sdkPath,
-      version(p.join(sdkPath, 'version')),
-      version(project.packageConfigPath),
-      version(p.join(project.root, 'analysis_options.yaml')),
-    ].join('\n');
-    final last = _last;
-    if (last != null && last.key == key) {
-      // Counted before the wait, so that a scan of another project
-      // meanwhile does not dispose of it under this one.
-      last._scans++;
-      await last._refresh();
-      return last;
-    }
-    final analysis = _last = _Analysis(
-      key,
-      AnalysisContextCollection(
-        includedPaths: [project.libDir],
-        sdkPath: sdkPath,
-      ),
-    );
-    analysis._scans++;
-    if (last != null) await last._retire();
-    return analysis;
-  }
-
-  /// Scans under way.
-  int _scans = 0;
-
-  /// Whether a newer analysis replaced this one.
-  bool _retired = false;
-
-  /// Each file a scan read, directly or through imports, exports, and
-  /// parts, with its modification time and size then; null for one
-  /// missing then.
-  final _files = <String, (DateTime, int)?>{};
-
-  /// Notes the files of [library] and of every library it reaches.
-  void track(LibraryElement library) {
-    final seen = <LibraryElement>{};
-    final pending = [library];
-    while (pending.isNotEmpty) {
-      final next = pending.removeLast();
-      if (!seen.add(next)) continue;
-      for (final fragment in next.fragments) {
-        _note(fragment.source.fullName);
-        for (final directive in [
-          ...fragment.libraryImports,
-          ...fragment.libraryExports,
-          ...fragment.partIncludes,
-        ]) {
-          switch (directive.uri) {
-            case DirectiveUriWithLibrary(library: final reached):
-              pending.add(reached);
-            case DirectiveUriWithSource(:final source):
-              _note(source.fullName);
-          }
-        }
-      }
-    }
-  }
-
-  void _note(String path) => _files[path] = _version(path);
-
-  static (DateTime, int)? _version(String path) {
-    final stat = FileStat.statSync(path);
-    return stat.type == FileSystemEntityType.notFound
-        ? null
-        : (stat.modified, stat.size);
-  }
-
-  /// Tells the analysis of each file that changed, appeared, or went
-  /// away since a scan read it.
-  Future<void> _refresh() async {
-    final changed = [
-      for (final MapEntry(key: path, value: version) in _files.entries)
-        if (_version(path) != version) path,
-    ];
-    if (changed.isEmpty) return;
-    for (final context in collection.contexts) {
-      changed.forEach(context.changeFile);
-      await context.applyPendingFileChanges();
-    }
-  }
-
-  /// Ends a scan [begin] began.
-  Future<void> end() async {
-    _scans--;
-    if (_retired && _scans == 0) await collection.dispose();
-  }
-
-  Future<void> _retire() async {
-    _retired = true;
-    if (_scans == 0) await collection.dispose();
-  }
-}
-
 /// One library being scanned: its candidates and the prefixed imports
 /// their generated code needs.
 class _Library(
@@ -202,54 +82,22 @@ class _Library(
       '$uri as $prefix;',
   ];
 
-  List<Candidate> candidates() {
-    final candidates = <Candidate>[];
+  List<Candidate> candidates() => [
+    for (final (metadata, symbol) in _callables())
+      for (final (index, annotation) in metadata.indexed)
+        ?_candidate(annotation, index, symbol),
+  ];
 
-    void add(NodeList<Annotation> metadata, String symbol) {
-      for (final (index, annotation) in metadata.indexed) {
-        final type = _annotationClass(annotation);
-        if (type == null
-            ? !annotation.name.toSource().contains('Preview')
-            : !_isPreview(type)) {
-          continue;
-        }
-        final location = unit.lineInfo.getLocation(annotation.offset);
-        final rewriter = _Rewriter(this)..rewrite(annotation);
-        final text = rewriter.text(unit.content, annotation);
-        final diagnostic = unit.diagnostics
-            .where(
-              (d) =>
-                  d.severity == Severity.error &&
-                  d.offset >= annotation.offset &&
-                  d.offset < annotation.end,
-            )
-            .firstOrNull;
-        candidates.add(
-          Candidate(
-            file: file,
-            line: location.lineNumber,
-            column: location.columnNumber,
-            symbol: symbol,
-            annotationIndex: index,
-            annotation: annotation.arguments == null ? text : 'const $text',
-            target: '${_prefixFor(_selfImport)}.$symbol',
-            error:
-                (type == null
-                    ? 'annotation does not resolve: '
-                          '${diagnostic?.message ?? annotation.name.toSource()}'
-                    : null) ??
-                diagnostic?.message ??
-                rewriter.error,
-          ),
-        );
-      }
-    }
-
+  /// Each declaration generated code can call, with its annotations and
+  /// its symbol (`fn`, `Class.method`, `Class.new`): public top-level
+  /// functions, and the public static methods and constructors of public
+  /// classes, a constructor only when the class can be constructed.
+  Iterable<(NodeList<Annotation>, String)> _callables() sync* {
     for (final declaration in unit.unit.declarations) {
       switch (declaration) {
         case FunctionDeclaration(:final name, propertyKeyword: null)
             when !Identifier.isPrivateName(name.lexeme):
-          add(declaration.metadata, name.lexeme);
+          yield (declaration.metadata, name.lexeme);
         case ClassDeclaration(:final namePart, :final declaredFragment?)
             when !Identifier.isPrivateName(namePart.typeName.lexeme):
           final className = namePart.typeName.lexeme;
@@ -267,12 +115,49 @@ class _Library(
               _ => null,
             };
             if (name == null || Identifier.isPrivateName(name)) continue;
-            add(member.metadata, '$className.$name');
+            yield (member.metadata, '$className.$name');
           }
         default:
       }
     }
-    return candidates;
+  }
+
+  /// The candidate [annotation], the [index]th on [symbol], makes; null
+  /// when it is not a preview.
+  Candidate? _candidate(Annotation annotation, int index, String symbol) {
+    final type = _annotationClass(annotation);
+    if (type == null
+        ? !annotation.name.toSource().contains('Preview')
+        : !_isPreview(type)) {
+      return null;
+    }
+    final location = unit.lineInfo.getLocation(annotation.offset);
+    final rewriter = _Rewriter(this)..rewrite(annotation);
+    final text = rewriter.text(unit.content, annotation);
+    final diagnostic = unit.diagnostics
+        .where(
+          (d) =>
+              d.severity == Severity.error &&
+              d.offset >= annotation.offset &&
+              d.offset < annotation.end,
+        )
+        .firstOrNull;
+    return Candidate(
+      file: file,
+      line: location.lineNumber,
+      column: location.columnNumber,
+      symbol: symbol,
+      annotationIndex: index,
+      annotation: annotation.arguments == null ? text : 'const $text',
+      target: '${_prefixFor(_selfImport)}.$symbol',
+      error:
+          (type == null
+              ? 'annotation does not resolve: '
+                    '${diagnostic?.message ?? annotation.name.toSource()}'
+              : null) ??
+          diagnostic?.message ??
+          rewriter.error,
+    );
   }
 
   String get _selfImport => "import '${element.uri}'";

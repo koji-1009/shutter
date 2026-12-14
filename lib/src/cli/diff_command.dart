@@ -33,8 +33,10 @@ class DiffCommand(final ShutterContext context) extends Command<int> {
         help:
             'How --composite lays the three panels out; auto puts a '
             'portrait shot side by side and a landscape one stacked.',
-        allowed: ['auto', 'horizontal', 'vertical'],
-        defaultsTo: 'auto',
+        allowed: [
+          for (final direction in CompositeDirection.values) direction.name,
+        ],
+        defaultsTo: const DiffComposite().direction.name,
       )
       ..addOption(
         'title',

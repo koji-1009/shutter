@@ -15,7 +15,7 @@ import 'shot_types.dart';
 /// panels.
 final class const DiffComposite({
   /// How the three panels are laid out.
-  final CompositeDirection direction = CompositeDirection.auto,
+  final CompositeDirection direction = defaultDirection,
 
   /// Text drawn above the panels of every sheet. Flutter renders it, so
   /// any script the host has a font for works, and it needs a Flutter

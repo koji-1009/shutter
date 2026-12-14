@@ -9,7 +9,7 @@ import '../run/logical_size.dart';
 /// What a run shoots: the previews of [PreviewFiles], or one
 /// [WidgetExpression].
 sealed class ShotSubject {
-  const ShotSubject();
+  const new();
 }
 
 /// The `@Preview` functions of these files, as `shutter shot <file>...`.

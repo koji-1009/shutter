@@ -1,8 +1,10 @@
+/// @docImport '../shutter_exception.dart';
+library;
+
 import '../context.dart';
 import '../engine/progress.dart';
 import '../run/setup.dart';
 import '../run/shot_run.dart';
-import '../shutter_exception.dart';
 import 'shoot.dart';
 import 'shot_types.dart';
 

@@ -22,6 +22,12 @@
 /// A shot that fails to render is a [ShotStatus.error] in the run, and a
 /// change between two runs is an entry of the diff; a run that cannot be
 /// shot, or runs that cannot be compared, throw a [ShutterException].
+/// @docImport 'src/api/diff.dart';
+/// @docImport 'src/api/doctor.dart';
+/// @docImport 'src/api/prune.dart';
+/// @docImport 'src/api/shot.dart';
+/// @docImport 'src/run/shot_run.dart';
+/// @docImport 'src/shutter_exception.dart';
 library;
 
 export 'src/api/diff.dart';

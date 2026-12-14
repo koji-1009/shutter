@@ -6,7 +6,7 @@ import '../numbers.dart';
 /// The size of a [WidgetExpression]: a [LogicalSize], or
 /// [WidgetSize.unbounded].
 sealed class WidgetSize {
-  const WidgetSize();
+  const new();
 
   /// Neither dimension bounded: the widget is shot at its own size, as
   /// `--size unbounded`.
@@ -36,7 +36,7 @@ final class const LogicalSize(final double width, final double height)
 
 /// [WidgetSize.unbounded].
 final class UnboundedSize extends WidgetSize {
-  const UnboundedSize._();
+  const new _();
 
   @override
   String toString() => 'unbounded';

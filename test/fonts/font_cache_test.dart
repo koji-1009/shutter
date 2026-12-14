@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -75,7 +76,7 @@ void main() {
       } else {
         request.response.statusCode = 404;
       }
-      request.response.close();
+      unawaited(request.response.close());
     });
     final base = 'http://${server.address.host}:${server.port}';
     expect(await fetchUrl(Uri.parse('$base/ok')), bytes);

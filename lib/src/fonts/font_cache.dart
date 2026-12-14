@@ -16,7 +16,7 @@ class const CachedFont(final String path, final GoogleFontFile font);
 /// google_fonts files downloaded by the CLI, stored by hash in [dir]
 /// (`<hash>.ttf` plus `<hash>.json` describing it).
 class FontCache {
-  FontCache(this.dir, {FontFetcher? fetch}) : _fetch = fetch ?? fetchUrl;
+  new(this.dir, {FontFetcher? fetch}) : _fetch = fetch ?? fetchUrl;
 
   final String dir;
   final FontFetcher _fetch;

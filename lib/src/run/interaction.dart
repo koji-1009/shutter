@@ -46,18 +46,18 @@ class const ShotTarget(
   final String value,
 ) {
   /// The widget with a `ValueKey<String>` of [value].
-  const ShotTarget.key(String value) : this(TargetKind.key, value);
+  const new key(String value) : this(TargetKind.key, value);
 
   /// The `Text` showing exactly [value], or the `EditableText` holding it.
-  const ShotTarget.text(String value) : this(TargetKind.text, value);
+  const new text(String value) : this(TargetKind.text, value);
 
   /// The widget whose semantics label is exactly [value]: a text field's
   /// label or hint, a button's text.
-  const ShotTarget.label(String value) : this(TargetKind.label, value);
+  const new label(String value) : this(TargetKind.label, value);
 
   /// The widget of type [value], with or without type arguments, e.g.
   /// `DropdownButton<String>`.
-  const ShotTarget.type(String value) : this(TargetKind.type, value);
+  const new type(String value) : this(TargetKind.type, value);
 
   @override
   bool operator ==(Object other) =>
@@ -82,21 +82,21 @@ class const ShotAction._(
   final String? text,
 ]) {
   /// Taps [target]: a pointer down and up.
-  const ShotAction.tap(ShotTarget target) : this._(ActionKind.tap, target);
+  const new tap(ShotTarget target) : this._(ActionKind.tap, target);
 
   /// Enters [text] into the text field [target] is or holds, as a
   /// keyboard would.
-  const ShotAction.enter(ShotTarget target, String text)
+  const new enter(ShotTarget target, String text)
     : this._(ActionKind.enter, target, text);
 
   /// Holds a pointer down on [target] through the capture.
-  const ShotAction.press(ShotTarget target) : this._(ActionKind.press, target);
+  const new press(ShotTarget target) : this._(ActionKind.press, target);
 
   /// Keeps a mouse pointer over [target] through the capture.
-  const ShotAction.hover(ShotTarget target) : this._(ActionKind.hover, target);
+  const new hover(ShotTarget target) : this._(ActionKind.hover, target);
 
   /// Gives [target] keyboard focus, highlighted as with a keyboard.
-  const ShotAction.focus(ShotTarget target) : this._(ActionKind.focus, target);
+  const new focus(ShotTarget target) : this._(ActionKind.focus, target);
 
   /// As given on the command line, and recorded in the manifest:
   /// `tap text:Save`, `enter key:name=Koji`.

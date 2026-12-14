@@ -49,7 +49,7 @@ CommandRunner<int> buildCommandRunner([ShutterContext? context]) {
 }
 
 class _ShutterRunner extends CommandRunner<int> {
-  _ShutterRunner()
+  new()
     : super(
         'shutter',
         'Turn a change in Flutter code into before and after images.',

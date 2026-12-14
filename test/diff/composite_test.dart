@@ -122,7 +122,6 @@ void main() {
       after: null,
       layout: layout,
       captions: ('before 4x2', 'diff', 'after none'),
-      title: null,
     );
     final (x0, y0) = layout.origin(0);
     final covered = sheet.getPixel(x0, y0);
@@ -140,7 +139,6 @@ void main() {
       after: Rgba.decode(png(4, 4, [255, 255, 255, 255])),
       layout: layout,
       captions: ('before 2x2', 'diff', 'after 4x4'),
-      title: null,
     );
     final (x0, y0) = layout.origin(0);
     final edge = sheet.getPixel(x0 + 1, y0 + 1);
@@ -162,7 +160,6 @@ void main() {
       after: Rgba.decode(png(400, 40)),
       layout: layout,
       captions: ('before', 'diff 100%, 4px', 'after'),
-      title: null,
     );
     // Ink somewhere in the first band, none in the panel's own last row.
     var inked = 0;
@@ -184,7 +181,6 @@ void main() {
       after: Rgba(2, 2, Uint8List(16)),
       layout: layout,
       captions: ('before none', 'diff 100%, 4px', 'after'),
-      title: null,
     );
     expect([sheet.width, sheet.height], [layout.width, layout.height]);
   });

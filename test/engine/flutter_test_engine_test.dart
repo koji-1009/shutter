@@ -35,7 +35,7 @@ SourceLibrary library(String file, List<Candidate> candidates) =>
 /// A `flutter test` stand-in: records calls and answers from [respond],
 /// handing over the answer's stdout line by line.
 class FakeFlutter {
-  FakeFlutter(this.respond);
+  new(this.respond);
 
   final ProcessResult Function(int call, List<String> args, String cwd) respond;
   final calls = <List<String>>[];

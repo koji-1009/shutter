@@ -3,10 +3,10 @@ import 'dart:typed_data';
 /// The code points a font draws: sorted, disjoint, inclusive ranges.
 class Coverage {
   /// Sorts and merges [ranges].
-  Coverage(Iterable<(int, int)> ranges) : ranges = _merge(ranges);
+  new(Iterable<(int, int)> ranges) : ranges = _merge(ranges);
 
   /// The `[start, end, start, end, ...]` list [toJson] writes.
-  factory Coverage.fromJson(List<Object?> json) => Coverage([
+  factory fromJson(List<Object?> json) => Coverage([
     for (var i = 0; i + 1 < json.length; i += 2)
       (json[i]! as int, json[i + 1]! as int),
   ]);

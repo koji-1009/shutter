@@ -189,7 +189,7 @@ ShotRun addRun(
 /// Output of one CLI invocation.
 typedef CliResult = ({int? exitCode, String stdout, String stderr});
 
-/// Runs [args] through [body] with [ShutterIO] captured.
+/// Runs [body] with [ShutterIO] captured.
 Future<({T value, String stdout, String stderr})> captureIO<T>(
   FutureOr<T> Function() body,
 ) async {

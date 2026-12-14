@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 
 import '../diff/run_diff.dart';
+import '../run/logical_size.dart';
 import '../run/manifest.dart';
 import '../run/run_store.dart';
 import 'diff_types.dart';
@@ -47,8 +48,8 @@ ShotDiff shotDiff(
   return ShotDiff(
     before: diff.before,
     after: diff.after,
-    beforeSetup: _setup(diff.beforeSetup),
-    afterSetup: _setup(diff.afterSetup),
+    beforeSetup: diff.beforeSetup,
+    afterSetup: diff.afterSetup,
     dir: dir,
     entries: [
       for (final entry in diff.entries)
@@ -71,34 +72,3 @@ ShotDiff shotDiff(
     warnings: warnings,
   );
 }
-
-ShotSetup _setup(RunSetup setup) => ShotSetup(
-  shell: _file(setup.shell),
-  actions: setup.actions,
-  capture: setup.screen
-      ? ScreenCapture(viewport: logicalSize(setup.viewport))
-      : const PreviewCapture(),
-  keyboard: switch (setup.keyboard) {
-    final height? => Keyboard(height, tint: setup.keyboardTint),
-    null => null,
-  },
-  networkImages: {
-    for (final MapEntry(key: url, value: file) in setup.networkImages.entries)
-      url: _file(file)!,
-  },
-  semantics: setup.semantics,
-  platform: setup.platform,
-  pixelRatio: setup.pixelRatio,
-  safeArea: switch (setup.safeArea) {
-    (final top, final bottom)? => SafeAreaInsets(top: top, bottom: bottom),
-    null => null,
-  },
-  brightness: setup.brightness,
-  textScale: setup.textScale,
-  locale: setup.locale,
-);
-
-ShotFile? _file(RecordedFile? file) => switch (file) {
-  (:final path, :final sha256)? => ShotFile(path: path, sha256: sha256),
-  null => null,
-};

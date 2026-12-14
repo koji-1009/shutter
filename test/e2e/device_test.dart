@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/setup.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -75,7 +76,10 @@ Widget ratio() => Builder(
     // The shot's size stays logical.
     expect(denseShots['Ratio']!.size, (20.0, 10.0));
     expect(RunManifest.read(dense).setup.pixelRatio, 3);
-    expect(RunManifest.read(plain).setup.pixelRatio, defaultPixelRatio);
+    expect(
+      RunManifest.read(plain).setup.pixelRatio,
+      const ShotSetup().pixelRatio,
+    );
 
     final tree = await shutter(root, ['semantics', file, '--pixel-ratio', '3']);
     expect(tree.exitCode, 0, reason: tree.stdout + tree.stderr);
@@ -199,7 +203,10 @@ Widget viewPadding() => Builder(
     for (final (run, shots) in [(padded, paddedShots), (typing, typingShots)]) {
       expect(_color(_png(run, shots['ViewPadding']!), 5, 5), (0, 0, 255));
     }
-    expect(RunManifest.read(padded).setup.safeArea, (10.0, 5.0));
+    expect(
+      RunManifest.read(padded).setup.safeArea,
+      const SafeAreaInsets(top: 10, bottom: 5),
+    );
     expect(RunManifest.read(plain).setup.safeArea, isNull);
 
     final diff = await shutter(root, ['diff', plain, padded]);

@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/setup.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -154,7 +155,7 @@ Widget own() => Builder(
       '--viewport',
       '200x300',
     ]);
-    expect(RunManifest.read(typing.$1).setup.keyboard, 100);
+    expect(RunManifest.read(typing.$1).setup.keyboard, const Keyboard(100));
     (int, int, int) color((String, Map<String, Shot>) run, String name, int y) {
       final shot = run.$2[name]!;
       expect(shot.status, ShotStatus.ok, reason: shot.error);
@@ -197,7 +198,7 @@ Widget own() => Builder(
       '--viewport',
       '200x300',
     ]);
-    expect(RunManifest.read(tinted.$1).setup.keyboardTint, 0xFF0000FF);
+    expect(RunManifest.read(tinted.$1).setup.keyboard?.tint, 0xFF0000FF);
     for (final run in [tinted, tintedScreen]) {
       for (final name in [
         'Keyboard / scaffold',
@@ -234,8 +235,8 @@ Widget own() => Builder(
     final pixel = image.getPixel(image.width ~/ 2, image.height ~/ 2);
     expect((pixel.r, pixel.g, pixel.b, pixel.a), (0, 0, 255, 255));
     expect(RunManifest.read(run).setup.networkImages, {
-      'https://example.com/avatar.png': (
-        path: 'test/images/avatar.png',
+      'https://example.com/avatar.png': ShotFile(
+        'test/images/avatar.png',
         sha256: sha256.convert(blue).toString(),
       ),
     });

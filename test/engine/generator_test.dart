@@ -6,12 +6,13 @@ import 'package:shutter/src/engine/design.dart';
 import 'package:shutter/src/engine/engine.dart';
 import 'package:shutter/src/engine/generator.dart';
 import 'package:shutter/src/engine/harness_text.dart';
-import 'package:shutter/src/engine/interaction.dart';
 import 'package:shutter/src/engine/widget_shot.dart';
 import 'package:shutter/src/fonts/font_cache.dart';
 import 'package:shutter/src/fonts/google_fonts.dart';
 import 'package:shutter/src/project/project.dart';
-import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/interaction.dart';
+import 'package:shutter/src/run/logical_size.dart';
+import 'package:shutter/src/run/setup.dart';
 import 'package:shutter/src/scan/candidate.dart';
 import 'package:test/test.dart';
 
@@ -54,8 +55,8 @@ GeneratorConfig config(
     runDir: '/runs/r1',
     settleMs: 300,
     widget: widget,
-    setup: RunSetup(
-      shell: shell == null ? null : (path: project.shown(shell), sha256: ''),
+    setup: ShotSetup(
+      shell: shell == null ? null : ShotFile(project.shown(shell), sha256: ''),
     ),
   ),
   materialFontsDir: '/sdk/fonts',
@@ -133,25 +134,23 @@ void main() {
           libraries: const [],
           runDir: '/runs/r1',
           settleMs: 300,
-          actions: const [
-            ShotAction.tap(.text(r"it's $1")),
-            ShotAction.enter(.key('name'), "O'Hara"),
-            ShotAction.focus(.label('Email')),
-          ],
-          setup: const RunSetup(
-            screen: true,
-            viewport: (390, 844.5),
-            keyboard: 336,
-            keyboardTint: 0x809E9E9E,
+          setup: const ShotSetup(
+            actions: [
+              ShotAction.tap(.text(r"it's $1")),
+              ShotAction.enter(.key('name'), "O'Hara"),
+              ShotAction.focus(.label('Email')),
+            ],
+            capture: ScreenCapture(viewport: LogicalSize(390, 844.5)),
+            keyboard: Keyboard(336, tint: 0x809E9E9E),
             semantics: true,
             platform: ShotPlatform.ios,
             pixelRatio: 3,
-            safeArea: (59, 34.5),
+            safeArea: SafeAreaInsets(top: 59, bottom: 34.5),
             brightness: ShotBrightness.dark,
             textScale: 1.3,
             // A project-relative path is served from the project.
             networkImages: {
-              r'https://example.com/$a.png': (path: 'test/a.png', sha256: ''),
+              r'https://example.com/$a.png': ShotFile('test/a.png', sha256: ''),
             },
             locale: 'zh-Hant-TW',
           ),
@@ -209,7 +208,7 @@ void main() {
           libraries: const [],
           runDir: '/runs/r1',
           settleMs: 300,
-          setup: const RunSetup(locale: 'ja-JP'),
+          setup: const ShotSetup(locale: 'ja-JP'),
         ),
         materialFontsDir: '/sdk/fonts',
         design: const DesignSupport(available: [], shell: null),

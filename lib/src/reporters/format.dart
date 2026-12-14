@@ -1,5 +1,7 @@
 import '../numbers.dart';
+import '../run/logical_size.dart';
 import '../run/manifest.dart';
+import '../run/setup.dart';
 import 'yaml_scalar.dart';
 
 /// `[200, 56]`.
@@ -7,13 +9,13 @@ String formatSize((double, double) size) =>
     '[${formatNumber(size.$1)}, ${formatNumber(size.$2)}]';
 
 /// `{path: ..., sha256: ...}`.
-String formatFile(RecordedFile file) =>
+String formatFile(ShotFile file) =>
     '{path: ${yamlScalar(file.path)}, sha256: ${file.sha256}}';
 
 /// The fields of [setup] a report writes, key to value as the report
 /// writes it, in the order it writes them. A field is the default when
-/// it prints as `const RunSetup()`'s does.
-Map<String, String> setupFields(RunSetup setup) => {
+/// it prints as `const ShotSetup()`'s does.
+Map<String, String> setupFields(ShotSetup setup) => {
   'shell': switch (setup.shell) {
     final shell? => formatFile(shell),
     null => 'default',
@@ -21,9 +23,8 @@ Map<String, String> setupFields(RunSetup setup) => {
   'image': setup.semantics ? 'semantics' : 'paint',
   'platform': setup.platform.name,
   'pixel_ratio': formatNumber(setup.pixelRatio),
-  // Top and bottom.
   'safe_area': switch (setup.safeArea) {
-    final insets? => formatSize(insets),
+    SafeAreaInsets(:final top, :final bottom)? => formatSize((top, bottom)),
     null => 'none',
   },
   'brightness': setup.brightness.name,
@@ -33,18 +34,20 @@ Map<String, String> setupFields(RunSetup setup) => {
     final tag? => yamlScalar(tag),
     null => 'default',
   },
-  'actions': '[${setup.actions.map(yamlScalar).join(', ')}]',
-  'capture': setup.screen ? 'screen' : 'preview',
+  'actions':
+      '[${[for (final action in setup.actions) yamlScalar(action.label)].join(', ')}]',
+  'capture': setup.capture is ScreenCapture ? 'screen' : 'preview',
   // The default is the viewport the preview's size gives.
-  'viewport': switch (setup.viewport) {
-    final size? => formatSize(size),
-    null => 'default',
+  'viewport': switch (setup.capture) {
+    ScreenCapture(viewport: LogicalSize(:final width, :final height)) =>
+      formatSize((width, height)),
+    _ => 'default',
   },
   'keyboard': switch (setup.keyboard) {
-    final height? => formatNumber(height),
+    Keyboard(:final height)? => formatNumber(height),
     null => 'none',
   },
-  'keyboard_tint': switch (setup.keyboardTint) {
+  'keyboard_tint': switch (setup.keyboard?.tint) {
     final argb? => yamlScalar(colorHex(argb)),
     null => 'none',
   },
@@ -55,8 +58,8 @@ Map<String, String> setupFields(RunSetup setup) => {
 
 /// The lines of the [setupFields] of a run's [setup] that are not the
 /// default; the shell's always, `default` for the default shell.
-void writeSetup(StringBuffer body, RunSetup setup) {
-  final plain = setupFields(const RunSetup());
+void writeSetup(StringBuffer body, ShotSetup setup) {
+  final plain = setupFields(const ShotSetup());
   for (final MapEntry(:key, :value) in setupFields(setup).entries) {
     if (key == 'shell' || value != plain[key]) body.writeln('$key: $value');
   }

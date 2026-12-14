@@ -159,20 +159,22 @@ void main() {
     ], 'DiffComposite(direction: auto, title: Search)');
     expect('${const DiffComposite()}', 'DiffComposite(direction: auto)');
     title = 'lib/preview/shell.dart';
-    valueType(() => ShotFile(path: fresh(), sha256: 'abc'), [
-      const ShotFile(path: 'lib/preview/shell.dart', sha256: 'abd'),
-      const ShotFile(path: 'shell.dart', sha256: 'abc'),
+    valueType(() => ShotFile(fresh(), sha256: 'abc'), [
+      const ShotFile('lib/preview/shell.dart', sha256: 'abd'),
+      const ShotFile('lib/preview/shell.dart'),
+      const ShotFile('shell.dart', sha256: 'abc'),
     ], 'ShotFile(path: lib/preview/shell.dart, sha256: abc)');
-    title = 'tap text:Open';
+    expect('${const ShotFile('a.png')}', 'ShotFile(path: a.png)');
+    title = 'Open';
     ShotSetup setup({
-      String action = 'tap text:Open',
+      String target = 'Open',
       String url = 'https://example.com/a.png',
     }) => ShotSetup(
-      shell: ShotFile(path: 'shell.dart', sha256: 'a'),
-      actions: [action],
+      shell: ShotFile('shell.dart', sha256: 'a'),
+      actions: [ShotAction.tap(ShotTarget.text(target))],
       capture: ScreenCapture(viewport: LogicalSize(390, 844)),
       keyboard: Keyboard(336),
-      networkImages: {url: ShotFile(path: 'a.png', sha256: 'b')},
+      networkImages: {url: ShotFile('a.png', sha256: 'b')},
       semantics: true,
       platform: ShotPlatform.ios,
       pixelRatio: 2.625,
@@ -182,10 +184,10 @@ void main() {
       locale: 'ja-JP',
     );
     valueType(
-      () => setup(action: fresh()),
+      () => setup(target: fresh()),
       [
         const ShotSetup(),
-        setup(action: 'tap text:Close'),
+        setup(target: 'Close'),
         setup(url: 'https://example.com/b.png'),
       ],
       'ShotSetup(shell: ShotFile(path: shell.dart, sha256: a), '

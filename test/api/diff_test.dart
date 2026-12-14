@@ -20,7 +20,7 @@ void main() {
     String id,
     List<Shot> shots, {
     List<int> rgba = const [0, 0, 0, 255],
-    RunSetup setup = const RunSetup(),
+    ShotSetup setup = const ShotSetup(),
   }) {
     final dir = p.join(project.runsDir, id);
     Directory(dir).createSync(recursive: true);
@@ -61,6 +61,23 @@ void main() {
       name: 'n',
       error: 'boom',
     );
+    // Every field set, read back from the manifest as it was written.
+    const shotWith = ShotSetup(
+      shell: ShotFile('lib/preview/shell.dart', sha256: 'abc'),
+      actions: [ShotAction.tap(ShotTarget.text('Open'))],
+      capture: ScreenCapture(viewport: LogicalSize(390, 844)),
+      keyboard: Keyboard(336, tint: 0xFF9E9E9E),
+      networkImages: {
+        'https://example.com/a.png': ShotFile('test/a.png', sha256: 'def'),
+      },
+      semantics: true,
+      platform: ShotPlatform.ios,
+      pixelRatio: 3,
+      safeArea: SafeAreaInsets(top: 59, bottom: 34),
+      brightness: ShotBrightness.dark,
+      textScale: 1.3,
+      locale: 'ja-JP',
+    );
     final before = writeRun('r1', const [a, gone]);
     final after = writeRun(
       'r2',
@@ -77,24 +94,7 @@ void main() {
         added,
       ],
       rgba: [255, 255, 255, 255],
-      setup: const RunSetup(
-        shell: (path: 'lib/preview/shell.dart', sha256: 'abc'),
-        actions: ['tap text:Open'],
-        screen: true,
-        viewport: (390, 844),
-        keyboard: 336,
-        keyboardTint: 0xFF9E9E9E,
-        networkImages: {
-          'https://example.com/a.png': (path: 'test/a.png', sha256: 'def'),
-        },
-        semantics: true,
-        platform: ShotPlatform.ios,
-        pixelRatio: 3,
-        safeArea: (59, 34),
-        brightness: ShotBrightness.dark,
-        textScale: 1.3,
-        locale: 'ja-JP',
-      ),
+      setup: shotWith,
     );
 
     final result = await diff(root, 'r1', p.relative(after, from: root));
@@ -104,25 +104,7 @@ void main() {
         before: before,
         after: after,
         beforeSetup: const ShotSetup(),
-        afterSetup: const ShotSetup(
-          shell: ShotFile(path: 'lib/preview/shell.dart', sha256: 'abc'),
-          actions: ['tap text:Open'],
-          capture: ScreenCapture(viewport: LogicalSize(390, 844)),
-          keyboard: Keyboard(336, tint: 0xFF9E9E9E),
-          networkImages: {
-            'https://example.com/a.png': ShotFile(
-              path: 'test/a.png',
-              sha256: 'def',
-            ),
-          },
-          semantics: true,
-          platform: ShotPlatform.ios,
-          pixelRatio: 3,
-          safeArea: SafeAreaInsets(top: 59, bottom: 34),
-          brightness: ShotBrightness.dark,
-          textScale: 1.3,
-          locale: 'ja-JP',
-        ),
+        afterSetup: shotWith,
         entries: [
           ShotDiffEntry(
             status: DiffStatus.changed,

@@ -5,8 +5,11 @@ import 'package:path/path.dart' as p;
 import 'package:shutter/src/diff/composite.dart';
 import 'package:shutter/src/diff/diff_engine.dart';
 import 'package:shutter/src/diff/run_diff.dart';
+import 'package:shutter/src/run/interaction.dart';
+import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/run_store.dart';
+import 'package:shutter/src/run/setup.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -36,28 +39,18 @@ void main() {
   test("carries each run's shell and setup", () {
     final dir = p.join(tempDir(), 'pressed');
     Directory(dir).createSync();
+    const setup = ShotSetup(
+      shell: ShotFile('lib/preview/shell.dart', sha256: '1f2e'),
+      actions: [ShotAction.press(ShotTarget.text('OK'))],
+      capture: ScreenCapture(viewport: LogicalSize(390, 844)),
+    );
     final pressed = StoredRun(
       dir,
-      const RunManifest(
-        run: 'pressed',
-        shots: [],
-        setup: RunSetup(
-          shell: (path: 'lib/preview/shell.dart', sha256: '1f2e'),
-          actions: ['press text:OK'],
-          screen: true,
-          viewport: (390, 844),
-        ),
-      )..write(dir),
+      const RunManifest(run: 'pressed', shots: [], setup: setup)..write(dir),
     );
     final diff = diffRuns(run('plain', const [], const {}), pressed);
-    expect(diff.beforeSetup.shell, isNull);
-    expect(diff.afterSetup.shell?.path, 'lib/preview/shell.dart');
-    expect(diff.beforeSetup.actions, isEmpty);
-    expect(diff.afterSetup.actions, ['press text:OK']);
-    expect(
-      (diff.afterSetup.screen, diff.afterSetup.viewport),
-      (true, (390.0, 844.0)),
-    );
+    expect(diff.beforeSetup, const ShotSetup());
+    expect(diff.afterSetup, setup);
   });
 
   test('classifies every id; --images writes diff images', () {

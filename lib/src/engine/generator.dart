@@ -4,14 +4,15 @@ import 'package:path/path.dart' as p;
 
 import '../dart_literal.dart';
 import '../fonts/font_cache.dart';
+import '../run/interaction.dart';
 import '../run/locale_codes.dart';
-import '../run/manifest.dart';
+import '../run/logical_size.dart';
+import '../run/setup.dart';
 import '../scan/candidate.dart';
 import 'design.dart';
 import 'engine.dart';
 import 'generated_source.dart';
 import 'harness_text.dart';
-import 'interaction.dart';
 
 /// Settings baked into the generated test.
 class const GeneratorConfig({
@@ -131,22 +132,24 @@ String mainSource(List<String> helpers, GeneratorConfig config) {
     ..writeln('      materialFontsDir: ${dartString(config.materialFontsDir)},')
     ..writeln('      settleMs: ${request.settleMs},')
     ..writeln('      googleFonts: ${config.googleFonts},');
-  if (request.actions.isNotEmpty) {
+  if (setup.actions.isNotEmpty) {
     buffer.writeln('      actions: [');
-    for (final action in request.actions) {
+    for (final action in setup.actions) {
       buffer.writeln('        ${_actionSource(action)},');
     }
     buffer.writeln('      ],');
   }
-  if (setup.screen) buffer.writeln('      screen: true,');
-  if (setup.viewport case (final width, final height)?) {
-    buffer.writeln('      viewport: ($width, $height),');
+  if (setup.capture case ScreenCapture(:final viewport)) {
+    buffer.writeln('      screen: true,');
+    if (viewport case LogicalSize(:final width, :final height)?) {
+      buffer.writeln('      viewport: ($width, $height),');
+    }
   }
-  if (setup.keyboard case final keyboard?) {
-    buffer.writeln('      keyboard: $keyboard,');
-  }
-  if (setup.keyboardTint case final tint?) {
-    buffer.writeln('      keyboardTint: ${colorLiteral(tint)},');
+  if (setup.keyboard case Keyboard(:final height, :final tint)?) {
+    buffer.writeln('      keyboard: $height,');
+    if (tint != null) {
+      buffer.writeln('      keyboardTint: ${colorLiteral(tint)},');
+    }
   }
   if (setup.networkImages.isNotEmpty) {
     buffer.writeln('      networkImages: {');
@@ -156,20 +159,21 @@ String mainSource(List<String> helpers, GeneratorConfig config) {
     }
     buffer.writeln('      },');
   }
+  const plain = ShotSetup();
   if (setup.semantics) buffer.writeln('      semantics: true,');
-  if (setup.platform != ShotPlatform.android) {
+  if (setup.platform != plain.platform) {
     buffer.writeln('      platform: .${setup.platform.targetPlatform},');
   }
-  if (setup.pixelRatio != defaultPixelRatio) {
+  if (setup.pixelRatio != plain.pixelRatio) {
     buffer.writeln('      pixelRatio: ${setup.pixelRatio},');
   }
-  if (setup.safeArea case (final top, final bottom)?) {
+  if (setup.safeArea case SafeAreaInsets(:final top, :final bottom)?) {
     buffer.writeln('      safeArea: ($top, $bottom),');
   }
-  if (setup.brightness != ShotBrightness.light) {
+  if (setup.brightness != plain.brightness) {
     buffer.writeln('      brightness: .${setup.brightness.name},');
   }
-  if (setup.textScale != 1) {
+  if (setup.textScale != plain.textScale) {
     buffer.writeln('      textScale: ${setup.textScale},');
   }
   if (setup.locale case final tag?) {

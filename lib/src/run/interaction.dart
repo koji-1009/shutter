@@ -122,3 +122,29 @@ class const ShotAction._(
   @override
   String toString() => label;
 }
+
+/// The action [label] gives, as [ShotAction.label] writes it; null when
+/// it gives none. The text of `enter` follows the first `=`.
+ShotAction? parseAction(String label) {
+  final space = label.indexOf(' ');
+  final kind = space < 0
+      ? null
+      : ActionKind.values.asNameMap()[label.substring(0, space)];
+  if (kind == null) return null;
+  var target = label.substring(space + 1);
+  String? text;
+  if (kind == ActionKind.enter) {
+    final equals = target.indexOf('=');
+    if (equals < 0) return null;
+    (target, text) = (
+      target.substring(0, equals),
+      target.substring(equals + 1),
+    );
+  }
+  final colon = target.indexOf(':');
+  final by = colon < 0
+      ? null
+      : TargetKind.values.asNameMap()[target.substring(0, colon)];
+  if (by == null) return null;
+  return ShotAction._(kind, ShotTarget(by, target.substring(colon + 1)), text);
+}

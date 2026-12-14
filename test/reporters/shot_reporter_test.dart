@@ -1,5 +1,8 @@
 import 'package:shutter/src/reporters/shot_reporter.dart';
+import 'package:shutter/src/run/interaction.dart';
+import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/setup.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -83,20 +86,21 @@ shots:
       const RunManifest(
         run: 'r',
         shots: [],
-        setup: RunSetup(
-          actions: ['tap text:Open', 'press key:save'],
-          screen: true,
-          viewport: (390, 844),
-          keyboard: 336,
-          keyboardTint: 0xFF9E9E9E,
+        setup: ShotSetup(
+          actions: [
+            ShotAction.tap(.text('Open')),
+            ShotAction.press(.key('save')),
+          ],
+          capture: ScreenCapture(viewport: LogicalSize(390, 844)),
+          keyboard: Keyboard(336, tint: 0xFF9E9E9E),
           networkImages: {
-            'https://example.com/a.png': (path: 'test/a.png', sha256: 'cd34'),
-            'https://example.com/b?w=2': (path: 'test/b.png', sha256: 'ef56'),
+            'https://example.com/a.png': ShotFile('test/a.png', sha256: 'cd34'),
+            'https://example.com/b?w=2': ShotFile('test/b.png', sha256: 'ef56'),
           },
           semantics: true,
           platform: ShotPlatform.ios,
           pixelRatio: 3,
-          safeArea: (59, 34.5),
+          safeArea: SafeAreaInsets(top: 59, bottom: 34.5),
           brightness: ShotBrightness.dark,
           textScale: 1.3,
           locale: 'zh-Hant-TW',
@@ -126,7 +130,11 @@ shots:
       ),
     );
     final screenOnly = await render(
-      const RunManifest(run: 'r', shots: [], setup: RunSetup(screen: true)),
+      const RunManifest(
+        run: 'r',
+        shots: [],
+        setup: ShotSetup(capture: ScreenCapture()),
+      ),
     );
     expect(screenOnly, contains('shell: default\ncapture: screen\nsummary:'));
   });
@@ -136,8 +144,8 @@ shots:
       const RunManifest(
         run: 'r',
         shots: [],
-        setup: RunSetup(
-          shell: (path: '.dart_tool/shutter/shell.dart', sha256: '9a0b'),
+        setup: ShotSetup(
+          shell: ShotFile('.dart_tool/shutter/shell.dart', sha256: '9a0b'),
         ),
       ),
     );

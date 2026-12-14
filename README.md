@@ -63,7 +63,7 @@ import 'package:shutter/shutter.dart';
 final run = await shot(
   '/path/to/app',
   const PreviewFiles(['lib/preview/notification_tile_preview.dart']),
-  platform: ShotPlatform.ios,
+  setup: const ShotSetup(platform: ShotPlatform.ios),
   onProgress: (event) => print(event.message),
 );
 for (final result in run.shots) {
@@ -82,6 +82,7 @@ for (final entry in changes.entries) {
 ```
 
 The project directory is an argument, and relative paths are relative to it, not to the current directory.
+A `ShotSetup` holds what `shutter shot`'s options set, and `diff` returns each run's as its manifest records it.
 A shot that fails to render comes back with `status: error`, and a change between runs is an entry of the diff; a run that cannot be shot, or runs that cannot be compared, throw a `ShutterException` carrying the exit code the CLI would use.
 `onProgress` is told of the scan, each `flutter test` run, each shot as it finishes, and each google_fonts download.
 `diff` names a run as `shutter diff` does, and returns what each run was shot with, so a difference in shell, actions, or platform is visible.

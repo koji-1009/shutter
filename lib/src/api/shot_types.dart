@@ -1,11 +1,11 @@
-/// The types [shot] takes and returns.
+/// The types [shot] takes and returns, besides its [ShotSetup].
+/// @docImport '../run/setup.dart';
 /// @docImport 'shot.dart';
 library;
 
 import 'package:collection/collection.dart';
 
-import '../dart_literal.dart';
-import '../numbers.dart';
+import '../run/logical_size.dart';
 import '../run/manifest.dart';
 
 /// What a run shoots: the previews of [PreviewFiles], or one
@@ -61,129 +61,6 @@ final class const WidgetExpression(
   @override
   String toString() =>
       'WidgetExpression(${['expression: $expression', 'imports: $imports', if (size != null) 'size: $size'].join(', ')})';
-}
-
-/// The size of a [WidgetExpression]: a [LogicalSize], or
-/// [WidgetSize.unbounded].
-sealed class WidgetSize {
-  const WidgetSize();
-
-  /// Neither dimension bounded: the widget is shot at its own size, as
-  /// `--size unbounded`.
-  static const WidgetSize unbounded = UnboundedSize._();
-}
-
-/// A size in logical pixels. As the size of a [WidgetExpression], the
-/// height may be `double.infinity`, as in a preview's
-/// `Size(360, double.infinity)`: the widget is then shot at that width
-/// and its own height, as `--size <width>x`.
-final class const LogicalSize(final double width, final double height)
-    extends WidgetSize {
-  @override
-  bool operator ==(Object other) =>
-      other is LogicalSize && other.width == width && other.height == height;
-
-  @override
-  int get hashCode => Object.hash(width, height);
-
-  /// `390x844`, or `390x` for an unbounded height, as on the command
-  /// line.
-  @override
-  String toString() => height == double.infinity
-      ? '${formatNumber(width)}x'
-      : '${formatNumber(width)}x${formatNumber(height)}';
-}
-
-/// [WidgetSize.unbounded].
-final class UnboundedSize extends WidgetSize {
-  const UnboundedSize._();
-
-  @override
-  String toString() => 'unbounded';
-}
-
-/// What a shot's PNG holds, as `--capture`.
-sealed class ShotCapture {
-  const ShotCapture();
-}
-
-/// The preview alone.
-final class PreviewCapture extends ShotCapture {
-  const PreviewCapture();
-
-  @override
-  bool operator ==(Object other) => other is PreviewCapture;
-
-  @override
-  int get hashCode => (PreviewCapture).hashCode;
-
-  @override
-  String toString() => 'PreviewCapture()';
-}
-
-/// The whole screen: the viewport, with the menus and dialogs the app
-/// draws above the preview.
-final class const ScreenCapture({
-  /// The viewport, the preview at its top left; none keeps the one the
-  /// preview's size gives.
-  final LogicalSize? viewport,
-}) extends ShotCapture {
-  @override
-  bool operator ==(Object other) =>
-      other is ScreenCapture && other.viewport == viewport;
-
-  @override
-  int get hashCode => Object.hash(ScreenCapture, viewport);
-
-  @override
-  String toString() =>
-      'ScreenCapture(${viewport == null ? '' : 'viewport: $viewport'})';
-}
-
-/// An on-screen keyboard to lay the preview out with, as `--keyboard`
-/// (experimental). The keyboard itself is not drawn.
-final class const Keyboard(
-  /// Its height in logical pixels.
-  final double height, {
-
-  /// ARGB color to paint its area in, e.g. `0xFF9E9E9E`, as
-  /// `--keyboard-tint`; none leaves the area as the app paints it. Not
-  /// with `semantics`.
-  final int? tint,
-}) {
-  @override
-  bool operator ==(Object other) =>
-      other is Keyboard && other.height == height && other.tint == tint;
-
-  @override
-  int get hashCode => Object.hash(height, tint);
-
-  @override
-  String toString() =>
-      'Keyboard(${['height: ${formatNumber(height)}', if (tint case final tint?) 'tint: ${colorLiteral(tint)}'].join(', ')})';
-}
-
-/// The safe area of the device the app is laid out for, as `--safe-area`:
-/// the insets of its status bar or notch and of its home indicator, in
-/// logical pixels. They are reported to the app as the view padding and
-/// not drawn.
-final class const SafeAreaInsets({
-  /// The inset at the top, such as the status bar's.
-  final double top = 0,
-
-  /// The inset at the bottom, such as the home indicator's.
-  final double bottom = 0,
-}) {
-  @override
-  bool operator ==(Object other) =>
-      other is SafeAreaInsets && other.top == top && other.bottom == bottom;
-
-  @override
-  int get hashCode => Object.hash(top, bottom);
-
-  @override
-  String toString() =>
-      'SafeAreaInsets(top: ${formatNumber(top)}, bottom: ${formatNumber(bottom)})';
 }
 
 /// The outcome of [shot]: the run directory and each shot in it.

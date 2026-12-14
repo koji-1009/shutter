@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:shutter/src/run/interaction.dart';
+import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/setup.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -63,15 +66,15 @@ void main() {
     const RunManifest(
       run: 'r',
       shots: [],
-      setup: RunSetup(
-        shell: (path: '.dart_tool/shutter/shell.dart', sha256: 'ab12'),
+      setup: ShotSetup(
+        shell: ShotFile('.dart_tool/shutter/shell.dart', sha256: 'ab12'),
       ),
     ).write(dir);
     final back = RunManifest.read(dir);
-    expect(back.setup.shell, (
-      path: '.dart_tool/shutter/shell.dart',
-      sha256: 'ab12',
-    ));
+    expect(
+      back.setup.shell,
+      const ShotFile('.dart_tool/shutter/shell.dart', sha256: 'ab12'),
+    );
     expect(back.toJson().keys, ['run', 'shell', 'shots']);
     expect(
       RunManifest.fromJson(const {'run': 'r', 'shots': []}).setup.shell,
@@ -81,42 +84,33 @@ void main() {
 
   test('the actions and the capture round-trip; a plain run writes none', () {
     final dir = tempDir();
-    const RunManifest(
-      run: 'r',
-      shots: [],
-      setup: RunSetup(
-        actions: ['tap text:Open', 'press key:save'],
-        screen: true,
-        viewport: (390, 844.5),
-        keyboard: 336,
-        keyboardTint: 0x809E9E9E,
-        networkImages: {
-          'https://example.com/a.png': (path: 'test/a.png', sha256: 'cd34'),
-        },
-        semantics: true,
-        platform: ShotPlatform.ios,
-        pixelRatio: 2.625,
-        safeArea: (59, 34.5),
-        brightness: ShotBrightness.dark,
-        textScale: 1.3,
-        locale: 'ja-JP',
-      ),
-    ).write(dir);
+    const setup = ShotSetup(
+      actions: [
+        ShotAction.tap(.text('Open')),
+        ShotAction.enter(.key('name'), 'Koji'),
+        ShotAction.press(.key('save')),
+      ],
+      capture: ScreenCapture(viewport: LogicalSize(390, 844.5)),
+      keyboard: Keyboard(336, tint: 0x809E9E9E),
+      networkImages: {
+        'https://example.com/a.png': ShotFile('test/a.png', sha256: 'cd34'),
+      },
+      semantics: true,
+      platform: ShotPlatform.ios,
+      pixelRatio: 2.625,
+      safeArea: SafeAreaInsets(top: 59, bottom: 34.5),
+      brightness: ShotBrightness.dark,
+      textScale: 1.3,
+      locale: 'ja-JP',
+    );
+    const RunManifest(run: 'r', shots: [], setup: setup).write(dir);
     final back = RunManifest.read(dir);
-    final setup = back.setup;
-    expect(setup.actions, ['tap text:Open', 'press key:save']);
-    expect((setup.screen, setup.viewport), (true, (390.0, 844.5)));
-    expect(setup.keyboard, 336.0);
-    expect(setup.keyboardTint, 0x809E9E9E);
-    expect(setup.networkImages, {
-      'https://example.com/a.png': (path: 'test/a.png', sha256: 'cd34'),
-    });
-    expect(setup.semantics, isTrue);
-    expect(setup.platform, ShotPlatform.ios);
-    expect(setup.pixelRatio, 2.625);
-    expect(setup.safeArea, (59.0, 34.5));
-    expect((setup.brightness, setup.textScale), (ShotBrightness.dark, 1.3));
-    expect(setup.locale, 'ja-JP');
+    expect(back.setup, setup);
+    expect(back.toJson()['actions'], [
+      'tap text:Open',
+      'enter key:name=Koji',
+      'press key:save',
+    ]);
     expect(back.toJson().keys, [
       'run',
       'image',
@@ -145,19 +139,13 @@ void main() {
     expect(back.toJson()['text_scale'], 1.3);
     final plain = RunManifest.fromJson(const {'run': 'r', 'shots': []});
     expect(plain.toJson().keys, ['run', 'shots']);
-    expect(plain.setup.actions, isEmpty);
-    expect((plain.setup.screen, plain.setup.viewport), (false, null));
-    expect(plain.setup.keyboard, isNull);
-    expect(plain.setup.keyboardTint, isNull);
-    expect(plain.setup.networkImages, isEmpty);
-    expect(plain.setup.semantics, isFalse);
-    expect(plain.setup.platform, ShotPlatform.android);
-    expect(plain.setup.pixelRatio, defaultPixelRatio);
-    expect(plain.setup.safeArea, isNull);
-    expect(
-      (plain.setup.brightness, plain.setup.textScale),
-      (ShotBrightness.light, 1),
-    );
-    expect(plain.setup.locale, isNull);
+    expect(plain.setup, const ShotSetup());
+
+    // The screen without a viewport, a keyboard without a tint.
+    const bare = ShotSetup(capture: ScreenCapture(), keyboard: Keyboard(300));
+    const RunManifest(run: 'r', shots: [], setup: bare).write(dir);
+    final bareBack = RunManifest.read(dir);
+    expect(bareBack.setup, bare);
+    expect(bareBack.toJson().keys, ['run', 'capture', 'keyboard', 'shots']);
   });
 }

@@ -1,7 +1,10 @@
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/diff/run_diff.dart';
 import 'package:shutter/src/reporters/diff_reporter.dart';
+import 'package:shutter/src/run/interaction.dart';
+import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/setup.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -120,24 +123,23 @@ entries:
   });
 
   test('the shells of both runs, only when they differ', () async {
-    Future<YamlMap> report(ShellFile? before, ShellFile? after) async =>
-        loadYaml(
-          await collect(
-            (sink) => reportDiff(
-              RunDiff(
-                before: 'a',
-                after: 'b',
-                entries: const [],
-                beforeSetup: RunSetup(shell: before),
-                afterSetup: RunSetup(shell: after),
-              ),
-              null,
-              sink,
-            ),
+    Future<YamlMap> report(ShotFile? before, ShotFile? after) async => loadYaml(
+      await collect(
+        (sink) => reportDiff(
+          RunDiff(
+            before: 'a',
+            after: 'b',
+            entries: const [],
+            beforeSetup: ShotSetup(shell: before),
+            afterSetup: ShotSetup(shell: after),
           ),
-        ) as YamlMap;
-    const project = (path: 'lib/preview/shell.dart', sha256: '1f2e');
-    const cached = (path: '.dart_tool/shutter/shell.dart', sha256: '9a0b');
+          null,
+          sink,
+        ),
+      ),
+    ) as YamlMap;
+    const project = ShotFile('lib/preview/shell.dart', sha256: '1f2e');
+    const cached = ShotFile('.dart_tool/shutter/shell.dart', sha256: '9a0b');
     expect((await report(project, project)).containsKey('shell'), isFalse);
     expect((await report(null, null)).containsKey('shell'), isFalse);
     expect((await report(project, cached))['shell'], {
@@ -154,27 +156,27 @@ entries:
     'the image, platform, actions, capture, viewport, keyboard and its '
     'tint, and network images of both runs, each only when they differ',
     () async {
-      Future<YamlMap> report(RunSetup before, RunSetup after) async => loadYaml(
-        await collect(
-          (sink) => reportDiff(
-            RunDiff(
-              before: 'a',
-              after: 'b',
-              entries: const [],
-              beforeSetup: before,
-              afterSetup: after,
+      Future<YamlMap> report(ShotSetup before, ShotSetup after) async =>
+          loadYaml(
+            await collect(
+              (sink) => reportDiff(
+                RunDiff(
+                  before: 'a',
+                  after: 'b',
+                  entries: const [],
+                  beforeSetup: before,
+                  afterSetup: after,
+                ),
+                null,
+                sink,
+              ),
             ),
-            null,
-            sink,
-          ),
-        ),
-      ) as YamlMap;
-      const plain = RunSetup();
-      const pressed = RunSetup(actions: ['press text:OK']);
-      const screen = RunSetup(
-        actions: ['press text:OK'],
-        screen: true,
-        viewport: (390.0, 844.0),
+          ) as YamlMap;
+      const plain = ShotSetup();
+      const pressed = ShotSetup(actions: [ShotAction.press(.text('OK'))]);
+      const screen = ShotSetup(
+        actions: [ShotAction.press(.text('OK'))],
+        capture: ScreenCapture(viewport: LogicalSize(390, 844)),
       );
       final same = await report(pressed, pressed);
       for (final key in [
@@ -208,18 +210,18 @@ entries:
         'after': [390, 844],
       });
       expect(captured.containsKey('keyboard'), isFalse);
-      const typing = RunSetup(keyboard: 336.0);
+      const typing = ShotSetup(keyboard: Keyboard(336));
       final keyboard = await report(plain, typing);
       expect(keyboard['keyboard'], {'before': 'none', 'after': 336});
       expect(keyboard.containsKey('keyboard_tint'), isFalse);
       expect(keyboard.containsKey('network_images'), isFalse);
-      const tinted = RunSetup(keyboard: 336.0, keyboardTint: 0xFF9E9E9E);
+      const tinted = ShotSetup(keyboard: Keyboard(336, tint: 0xFF9E9E9E));
       final tint = await report(typing, tinted);
       expect(tint.containsKey('keyboard'), isFalse);
       expect(tint['keyboard_tint'], {'before': 'none', 'after': '#FF9E9E9E'});
-      const served = RunSetup(
+      const served = ShotSetup(
         networkImages: {
-          'https://example.com/a.png': (path: 'test/a.png', sha256: 'cd34'),
+          'https://example.com/a.png': ShotFile('test/a.png', sha256: 'cd34'),
         },
       );
       final images = await report(plain, served);
@@ -229,21 +231,21 @@ entries:
           'https://example.com/a.png': {'path': 'test/a.png', 'sha256': 'cd34'},
         },
       });
-      const tree = RunSetup(semantics: true);
+      const tree = ShotSetup(semantics: true);
       final image = await report(plain, tree);
       expect(image['image'], {'before': 'paint', 'after': 'semantics'});
       expect(image.containsKey('platform'), isFalse);
-      const ios = RunSetup(platform: ShotPlatform.ios);
+      const ios = ShotSetup(platform: ShotPlatform.ios);
       final platform = await report(plain, ios);
       expect(platform['platform'], {'before': 'android', 'after': 'ios'});
       expect(platform.containsKey('image'), isFalse);
       expect(platform.containsKey('pixel_ratio'), isFalse);
-      const dense = RunSetup(pixelRatio: 2.625);
+      const dense = ShotSetup(pixelRatio: 2.625);
       final ratio = await report(plain, dense);
       expect(ratio['pixel_ratio'], {'before': 2, 'after': 2.625});
       expect(ratio.containsKey('platform'), isFalse);
       expect(ratio.containsKey('safe_area'), isFalse);
-      const notched = RunSetup(safeArea: (59.0, 34.0));
+      const notched = ShotSetup(safeArea: SafeAreaInsets(top: 59, bottom: 34));
       final safeArea = await report(plain, notched);
       expect(safeArea['safe_area'], {
         'before': 'none',
@@ -252,7 +254,7 @@ entries:
       expect(safeArea.containsKey('pixel_ratio'), isFalse);
       expect(safeArea.containsKey('brightness'), isFalse);
       expect(safeArea.containsKey('text_scale'), isFalse);
-      const darkLarge = RunSetup(
+      const darkLarge = ShotSetup(
         brightness: ShotBrightness.dark,
         textScale: 1.3,
       );
@@ -261,7 +263,7 @@ entries:
       expect(appearance['text_scale'], {'before': 1, 'after': 1.3});
       expect(appearance.containsKey('safe_area'), isFalse);
       expect(appearance.containsKey('locale'), isFalse);
-      const japanese = RunSetup(locale: 'ja-JP');
+      const japanese = ShotSetup(locale: 'ja-JP');
       final locale = await report(plain, japanese);
       expect(locale['locale'], {'before': 'default', 'after': 'ja-JP'});
       expect(locale.containsKey('brightness'), isFalse);
@@ -272,7 +274,7 @@ entries:
             before: 'a',
             after: 'b',
             entries: [],
-            afterSetup: RunSetup(locale: 'no'),
+            afterSetup: ShotSetup(locale: 'no'),
           ),
           null,
           sink,

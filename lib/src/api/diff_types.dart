@@ -1,14 +1,13 @@
 /// The types [diff] takes and returns.
 /// @docImport 'diff.dart';
-/// @docImport 'shot.dart';
 library;
 
 import 'package:collection/collection.dart';
 
 import '../diff/composite.dart';
 import '../diff/run_diff.dart';
-import '../numbers.dart';
-import '../run/manifest.dart';
+import '../run/logical_size.dart';
+import '../run/setup.dart';
 import 'shot_types.dart';
 
 /// The sheets [diff] writes, as `shutter diff --composite`: one image per
@@ -37,104 +36,13 @@ final class const DiffComposite({
       'DiffComposite(${['direction: ${direction.name}', if (title != null) 'title: $title'].join(', ')})';
 }
 
-/// A file a run read, as its manifest records it.
-final class const ShotFile({
-  /// Project-relative POSIX path, or absolute outside the project.
-  required final String path,
-  required final String sha256,
-}) {
-  @override
-  bool operator ==(Object other) =>
-      other is ShotFile && other.path == path && other.sha256 == sha256;
-
-  @override
-  int get hashCode => Object.hash(path, sha256);
-
-  @override
-  String toString() => 'ShotFile(path: $path, sha256: $sha256)';
-}
-
-/// What a run was shot with besides its subject: the arguments of [shot]
-/// its manifest records. Two runs shot with different ones differ in
-/// every image without any widget changing.
-final class const ShotSetup({
-  /// The shell file; none for shutter's default shell.
-  final ShotFile? shell,
-
-  /// Each action as given, e.g. `tap text:Save`.
-  final List<String> actions = const [],
-  final ShotCapture capture = const PreviewCapture(),
-  final Keyboard? keyboard,
-
-  /// The file served for each network image URL.
-  final Map<String, ShotFile> networkImages = const {},
-
-  /// Whether the images are of the semantics tree.
-  final bool semantics = false,
-  final ShotPlatform platform = ShotPlatform.android,
-
-  /// The device pixel ratio the app was drawn at.
-  final double pixelRatio = 2,
-
-  /// The safe area the app was laid out with; none for a run without one.
-  final SafeAreaInsets? safeArea,
-
-  /// The platform brightness and text scale reported to every preview
-  /// that set none of its own.
-  final ShotBrightness brightness = ShotBrightness.light,
-  final double textScale = 1,
-
-  /// The locale reported as the device's, as a language tag (`ja-JP`);
-  /// none for `flutter test`'s en-US.
-  final String? locale,
-}) {
-  @override
-  bool operator ==(Object other) =>
-      other is ShotSetup &&
-      other.shell == shell &&
-      const ListEquality<String>().equals(other.actions, actions) &&
-      other.capture == capture &&
-      other.keyboard == keyboard &&
-      const MapEquality<String, ShotFile>().equals(
-        other.networkImages,
-        networkImages,
-      ) &&
-      other.semantics == semantics &&
-      other.platform == platform &&
-      other.pixelRatio == pixelRatio &&
-      other.safeArea == safeArea &&
-      other.brightness == brightness &&
-      other.textScale == textScale &&
-      other.locale == locale;
-
-  @override
-  int get hashCode => Object.hash(
-    shell,
-    const ListEquality<String>().hash(actions),
-    capture,
-    keyboard,
-    const MapEquality<String, ShotFile>().hash(networkImages),
-    semantics,
-    platform,
-    pixelRatio,
-    safeArea,
-    brightness,
-    textScale,
-    locale,
-  );
-
-  @override
-  String toString() =>
-      'ShotSetup(${[if (shell != null) 'shell: $shell', 'actions: $actions', 'capture: $capture', if (keyboard != null) 'keyboard: $keyboard', 'networkImages: $networkImages', 'semantics: $semantics', 'platform: ${platform.name}', 'pixelRatio: ${formatNumber(pixelRatio)}', if (safeArea != null) 'safeArea: $safeArea', 'brightness: ${brightness.name}', 'textScale: ${formatNumber(textScale)}', if (locale != null) 'locale: $locale'].join(', ')})';
-}
-
 /// The outcome of [diff]: the two runs and each shot id across them.
 final class const ShotDiff({
   /// Absolute paths of the run directories.
   required final String before,
   required final String after,
 
-  /// What each run was shot with.
+  /// What each run was shot with, as its manifest records it.
   required final ShotSetup beforeSetup,
   required final ShotSetup afterSetup,
 

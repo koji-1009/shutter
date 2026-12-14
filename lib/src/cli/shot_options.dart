@@ -1,20 +1,20 @@
 import 'package:args/args.dart';
 
-import '../api/shoot.dart';
 import '../api/shot_types.dart';
-import '../engine/interaction.dart';
-import '../run/manifest.dart';
+import '../run/interaction.dart';
+import '../run/logical_size.dart';
+import '../run/setup.dart';
 import '../shutter_exception.dart';
 
 /// The `--size` that lays the `--widget` out with neither dimension
 /// bounded.
 const unboundedSize = 'unbounded';
 
-/// The subject and the options of `shot`, or of `semantics` with
-/// [semantics], from [args]; throws a usage error for an option that
-/// does not parse, or options that do not go together. `shoot` checks
-/// the values.
-(ShotSubject, ShotOptions) parseShot(
+/// The subject, the setup, and the settle time of `shot`, or of
+/// `semantics` with [semantics], from [args]; throws a usage error for
+/// an option that does not parse, or options that do not go together.
+/// `shoot` checks the values.
+({ShotSubject subject, ShotSetup setup, Duration settle}) parseShot(
   ArgResults args, {
   required bool semantics,
 }) {
@@ -66,13 +66,16 @@ const unboundedSize = 'unbounded';
     );
   }
   return (
-    switch (source) {
+    subject: switch (source) {
       final source? => WidgetExpression(source, imports: imports, size: size),
       null => PreviewFiles(files),
     },
-    ShotOptions(
-      settle: Duration(milliseconds: settle),
-      shell: args.option('shell'),
+    settle: Duration(milliseconds: settle),
+    setup: ShotSetup(
+      shell: switch (args.option('shell')) {
+        final path? => ShotFile(path),
+        null => null,
+      },
       actions: actions,
       capture: screen
           ? ScreenCapture(viewport: viewport)
@@ -202,8 +205,8 @@ int parseKeyboardTint(String raw) {
 /// Splits each `--network-image <url>=<file>` into the file for its URL,
 /// in the order given. The URL ends at the last `=`, so its query keeps
 /// its own; `shoot` checks both.
-Map<String, String> parseNetworkImages(List<String> raws) {
-  final images = <String, String>{};
+Map<String, ShotFile> parseNetworkImages(List<String> raws) {
+  final images = <String, ShotFile>{};
   for (final raw in raws) {
     final equals = raw.lastIndexOf('=');
     if (equals < 0) {
@@ -216,7 +219,7 @@ Map<String, String> parseNetworkImages(List<String> raws) {
     if (images.containsKey(key)) {
       throw ShutterException.usage('--network-image gives $key twice.');
     }
-    images[key] = raw.substring(equals + 1);
+    images[key] = ShotFile(raw.substring(equals + 1));
   }
   return images;
 }
@@ -247,35 +250,16 @@ List<ShotAction> parseActions(ArgResults results) {
 }
 
 ShotAction _action(ActionKind kind, String raw) {
-  var target = raw;
-  String? text;
-  if (kind == ActionKind.enter) {
-    final equals = raw.indexOf('=');
-    if (equals < 0) {
-      throw ShutterException.usage(
-        '--enter must be <target>=<text>, e.g. key:name=Koji (got "$raw").',
-      );
-    }
-    (target, text) = (raw.substring(0, equals), raw.substring(equals + 1));
-  }
-  final colon = target.indexOf(':');
-  final by = colon < 0
-      ? null
-      : TargetKind.values.asNameMap()[target.substring(0, colon)];
-  if (by == null) {
+  if (kind == ActionKind.enter && !raw.contains('=')) {
     throw ShutterException.usage(
-      '--${kind.name} must name its widget by key:<key>, text:<text>, '
-      'label:<label>, or type:<Widget> (got "$raw").',
+      '--enter must be <target>=<text>, e.g. key:name=Koji (got "$raw").',
     );
   }
-  final shotTarget = ShotTarget(by, target.substring(colon + 1));
-  return switch (kind) {
-    ActionKind.tap => ShotAction.tap(shotTarget),
-    ActionKind.enter => ShotAction.enter(shotTarget, text!),
-    ActionKind.press => ShotAction.press(shotTarget),
-    ActionKind.hover => ShotAction.hover(shotTarget),
-    ActionKind.focus => ShotAction.focus(shotTarget),
-  };
+  return parseAction('${kind.name} $raw') ??
+      (throw ShutterException.usage(
+        '--${kind.name} must name its widget by key:<key>, text:<text>, '
+        'label:<label>, or type:<Widget> (got "$raw").',
+      ));
 }
 
 /// Help of the target the action options take.

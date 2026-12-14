@@ -1,4 +1,5 @@
 import '../run/manifest.dart';
+import '../run/setup.dart';
 
 /// Classification of one id across two runs, in the order to look at.
 enum DiffStatus { changed, added, removed, unchanged }
@@ -40,8 +41,8 @@ class const RunDiff({
   required final List<DiffEntry> entries,
 
   /// What each run was shot with besides its previews.
-  final RunSetup beforeSetup = const RunSetup(),
-  final RunSetup afterSetup = const RunSetup(),
+  final ShotSetup beforeSetup = const ShotSetup(),
+  final ShotSetup afterSetup = const ShotSetup(),
 }) {
   /// Count per status, every status present.
   Map<DiffStatus, int> get summary => {

@@ -1,7 +1,7 @@
 import '../project/project.dart';
 import '../run/manifest.dart';
+import '../run/setup.dart';
 import '../scan/candidate.dart';
-import 'interaction.dart';
 import 'progress.dart';
 import 'widget_shot.dart';
 
@@ -20,12 +20,8 @@ class const CaptureRequest({
   final WidgetShot? widget,
 
   /// What the run does to every preview besides rendering it, as the
-  /// run's manifest records it. The engine performs [actions], not the
-  /// setup's text of them.
-  final RunSetup setup = const RunSetup(),
-
-  /// Performed on every preview before the capture, in order.
-  final List<ShotAction> actions = const [],
+  /// run's manifest records it.
+  final ShotSetup setup = const ShotSetup(),
 
   /// Told of each render as it starts, each shot as it finishes, and each
   /// font download.

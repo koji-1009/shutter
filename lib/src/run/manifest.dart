@@ -113,14 +113,12 @@ typedef ShellFile = RecordedFile;
 
 /// The platform a run draws the app as (`--platform`). `flutter test`
 /// draws as Android unless told otherwise.
-enum ShotPlatform {
-  android('android'),
-  ios('iOS');
-
-  const ShotPlatform(this.targetPlatform);
-
+enum ShotPlatform(
   /// Name of the Flutter `TargetPlatform` value.
-  final String targetPlatform;
+  final String targetPlatform,
+) {
+  android('android'),
+  ios('iOS'),
 }
 
 /// The device pixel ratio a run draws the app at unless told otherwise

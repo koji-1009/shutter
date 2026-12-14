@@ -26,20 +26,14 @@ final _ink = img.ColorRgb8(0x1A, 0x1A, 0x1A);
 /// Geometry of one composite sheet, in physical pixels. Every length is
 /// derived from the panel, so the chrome keeps its share of the sheet
 /// whatever the subject's size.
-class CompositeLayout {
-  CompositeLayout(
-    this.panel, {
-    this.direction = CompositeDirection.auto,
-    this.titleHeight = 0,
-  });
-
+class CompositeLayout(
   /// Size of one panel: the union canvas of the two shots.
-  final (int, int) panel;
-  final CompositeDirection direction;
+  final (int, int) panel, {
+  final CompositeDirection direction = CompositeDirection.auto,
 
   /// Height of the title image above the panels, 0 without one.
-  final int titleHeight;
-
+  final int titleHeight = 0,
+}) {
   /// Side by side, rather than stacked.
   bool get horizontal => switch (direction) {
     CompositeDirection.horizontal => true,

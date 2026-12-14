@@ -638,18 +638,12 @@ Future<Map<String, Object?>> _writePng(
 
 /// Paints [color] over the part of its child that lies between [top] and
 /// [bottom], logical offsets from the top of the view.
-class _KeyboardTint extends SingleChildRenderObjectWidget {
-  const _KeyboardTint({
-    required this.color,
-    required this.top,
-    required this.bottom,
-    super.child,
-  });
-
-  final Color color;
-  final double top;
-  final double bottom;
-
+class const _KeyboardTint({
+  required final Color color,
+  required final double top,
+  required final double bottom,
+  super.child,
+}) extends SingleChildRenderObjectWidget {
   @override
   RenderObject createRenderObject(BuildContext context) =>
       _RenderKeyboardTint(color, top, bottom);
@@ -1246,12 +1240,11 @@ const _fallbackPasses = 4;
 /// or one with its own `fontFamilyFallback`, such as google_fonts'.
 /// Never laid out without them, text has no size that a device would not
 /// give it, for an `AnimatedSize` to animate from.
-final class _FallbackPipelineOwner extends PipelineOwner {
+final class _FallbackPipelineOwner(final RendererBinding binding)
+    extends PipelineOwner {
   // As the framework's own root: semantics are enabled through it, but it
   // has no render tree of its own to send updates for.
-  _FallbackPipelineOwner(this.binding) : super(onSemanticsUpdate: (_) {});
-
-  final RendererBinding binding;
+  this : super(onSemanticsUpdate: (_) {});
 
   @override
   void flushLayout() {

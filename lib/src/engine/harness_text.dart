@@ -268,51 +268,7 @@ Future<void> _capture(
 ) async {
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
-  // Described while the tree is still mounted: the "relevant
-  // error-causing widget" location is looked up through live elements.
-  Map<String, Object?>? firstError;
-  // Every google_fonts file that failed to load, not just the first
-  // error's: the CLI downloads them all before shooting again.
-  final missingFonts = <String>{};
-  bool noteMissingFonts(String text) {
-    final before = missingFonts.length;
-    missingFonts
-      ..addAll(_missingFont.allMatches(text).map((match) => match.group(1)!))
-      ..addAll(_missingAsset.allMatches(text).map((match) => match.group(1)!));
-    return missingFonts.length > before;
-  }
-
-  // flutter_test paints an elevation as a solid outline in place of its
-  // shadow; a device paints the shadow. The binding checks the flag is
-  // restored when the test ends.
-  final previousShadows = debugDisableShadows;
-  debugDisableShadows = false;
-  // What defaultTargetPlatform reports, and so the platform a theme, a
-  // page transition, or an adaptive widget follows. The binding checks it
-  // is restored too.
-  final previousPlatform = debugDefaultTargetPlatformOverride;
-  debugDefaultTargetPlatformOverride = config.platform;
-  final previous = FlutterError.onError;
-  FlutterError.onError = (details) {
-    firstError ??= _errorFields(entry, details);
-    noteMissingFonts(details.exceptionAsString());
-    previous?.call(details);
-  };
-  // google_fonts 8.2 and later report a font that fails to load only
-  // through debugPrint; the text is still drawn, in another font. Its
-  // public GoogleFonts.pendingFonts() cannot tell: under flutter_test the
-  // load fails within the first pumpWidget and a failed load leaves the
-  // pending set when it completes.
-  final previousPrint = debugPrint;
-  debugPrint = (message, {wrapWidth}) {
-    if (message != null && noteMissingFonts(message)) {
-      firstError ??= {
-        'error': message.split('\n').first.replaceFirst('Error: ', ''),
-        ..._entryAt(entry),
-      };
-    }
-    previousPrint(message, wrapWidth: wrapWidth);
-  };
+  final scope = _ShotScope(entry)..begin(config);
   final result = <String, Object?>{
     ..._entryFields(entry, id, name),
     'brightness': ?preview.brightness?.name,
@@ -323,130 +279,19 @@ Future<void> _capture(
   // highlight strategy.
   final releases = <Future<void> Function()>[];
   try {
-    final size = preview.size;
-    final width = size != null && size.width.isFinite ? size.width : null;
-    final height = size != null && size.height.isFinite ? size.height : null;
-    final viewport = switch (config.viewport) {
-      (final width, final height)? => Size(width, height),
-      null => Size(
-        width ?? _fallbackViewport.width,
-        height ?? _fallbackViewport.height,
-      ),
-    };
-    final ratio = config.pixelRatio;
-    tester.view.devicePixelRatio = ratio;
-    tester.view.physicalSize = _physical(viewport, ratio);
-    // The inset a device reports while its keyboard is up; the keyboard
-    // itself is drawn only as its tint.
-    final keyboard = config.keyboard;
-    final tint = config.keyboardTint;
-    if (keyboard != null) {
-      tester.view.viewInsets = FakeViewPadding(bottom: keyboard * ratio);
-    }
-    // The insets of a status bar, a notch, and a home indicator, none of
-    // them drawn. As on a device, the keyboard absorbs the bottom one from
-    // the padding, but not from the view padding.
-    if (config.safeArea case (final top, final bottom)?) {
-      tester.view.viewPadding = FakeViewPadding(
-        top: top * ratio,
-        bottom: bottom * ratio,
-      );
-      tester.view.padding = FakeViewPadding(
-        top: top * ratio,
-        bottom: math.max(0, bottom - (keyboard ?? 0)) * ratio,
-      );
-    }
-    // The run's, as the device's settings; a preview's own wins.
-    if (preview.brightness ?? config.brightness case final brightness?) {
-      tester.platformDispatcher.platformBrightnessTestValue = brightness;
-    }
-    if (preview.textScaleFactor ?? config.textScale case final scale?) {
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-    }
-    // The device's locale, which an app widget, or a preview's own
-    // localizations without a locale, resolves its locale from.
-    if (config.locale case (final language, final script, final country)?) {
-      final locale = Locale.fromSubtags(
-        languageCode: language,
-        scriptCode: script,
-        countryCode: country,
-      );
-      tester.platformDispatcher.localesTestValue = [locale];
-      tester.platformDispatcher.localeTestValue = locale;
-    }
-
-    Widget child = _subject(entry);
-    final wrapper = preview.wrapper;
-    if (wrapper != null) child = wrapper(child);
-    final theme = preview.theme;
-    if (theme != null) {
-      final inner = _withFallbackFonts(child);
-      child = Builder(builder: (context) => theme().apply(context, inner));
-    }
+    final viewport = _configureView(tester, config, preview);
     final key = GlobalKey();
-    child = SizedBox(width: width, height: height, child: child);
-    // The keyboard's area, painted over what the app draws there: inside
-    // the captured region here, over the whole view with --capture screen
-    // (below), above menus and dialogs.
-    if (keyboard != null && tint != null && !config.screen) {
-      child = _KeyboardTint(
-        color: Color(tint),
-        top: viewport.height - keyboard,
-        bottom: viewport.height,
-        child: child,
-      );
-    }
-    child = RepaintBoundary(key: key, child: child);
-    // Without a finite height the preview gets unbounded height, as in a
-    // scrolling list, and is shot at its own height; the width stays
-    // bounded by the viewport, as on a screen, unless the entry is
-    // unbounded.
-    child = _withFallbackFonts(
-      OverflowBox(
-        alignment: Alignment.topLeft,
-        minWidth: 0,
-        minHeight: 0,
-        maxWidth: entry.unbounded ? double.infinity : null,
-        maxHeight: double.infinity,
-        child: child,
+    await tester.pumpWidget(
+      _tree(
+        config,
+        entry,
+        preview,
+        shell,
+        key: key,
+        viewport: viewport,
+        resolved: (r) => resolver = r,
       ),
     );
-    final localizations = preview.localizations;
-    if (localizations != null) {
-      final data = localizations();
-      final r = resolver = LocalizationsResolver(
-        supportedLocales: data.supportedLocales,
-        locale: data.locale,
-        localeListResolutionCallback: data.localeListResolutionCallback,
-        localeResolutionCallback: data.localeResolutionCallback,
-        localizationsDelegates: data.localizationsDelegates,
-      );
-      child = Localizations(
-        locale: r.locale,
-        delegates: r.localizationsDelegates.toList(),
-        child: child,
-      );
-    }
-    child = ((wrapper == null ? shell : null) ?? _defaultShell)(child);
-    if (keyboard != null && tint != null && config.screen) {
-      child = Stack(
-        alignment: Alignment.topLeft,
-        fit: StackFit.passthrough,
-        children: [
-          child,
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: keyboard,
-            // Paint only: actions reach the app as without the tint.
-            child: IgnorePointer(child: ColoredBox(color: Color(tint))),
-          ),
-        ],
-      );
-    }
-
-    await tester.pumpWidget(child);
     await _precacheImages(tester);
     await tester.pump(Duration(milliseconds: config.settleMs));
 
@@ -466,7 +311,7 @@ Future<void> _capture(
         : null;
     final boundary = painted();
     if (shown && screen == null && boundary == null) {
-      firstError ??= {
+      scope.firstError ??= {
         'error': 'the preview is no longer painted after the actions (a '
             'page covers it); shoot that page through its own preview, or '
             'use --capture screen',
@@ -476,47 +321,17 @@ Future<void> _capture(
     if (screen != null || boundary != null) {
       final text = _laidOutText(tester.binding);
       if (text.isNotEmpty) result['text'] = text;
-      final size = screen?.size ?? boundary!.size;
-      // The root layer already scales to the device pixel ratio, so it is
-      // drawn at 1 over its bounds in physical pixels.
-      final image = config.semantics
-          ? _semanticsImage(
-              tester,
-              screen == null ? boundary!.localToGlobal(Offset.zero) : .zero,
-              size,
-              ratio,
-            )
-          : _fitted(
-              screen == null
-                  ? boundary!.toImageSync(pixelRatio: ratio)
-                  : (screen.debugLayer! as OffsetLayer).toImageSync(
-                      screen.paintBounds,
-                    ),
-              _physical(size, ratio),
-            );
-      final bytes = await tester.runAsync(
-        () => image.toByteData(format: ui.ImageByteFormat.png),
+      result.addAll(
+        await _writePng(tester, config, id, screen: screen, boundary: boundary),
       );
-      image.dispose();
-      if (bytes != null) {
-        final png = '$id.png';
-        File('${config.runDir}/$png').writeAsBytesSync(
-          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-        );
-        result['png'] = png;
-        result['size'] = [_round(size.width), _round(size.height)];
-      }
     }
   } catch (error, stack) {
-    firstError ??= _errorFields(
+    scope.firstError ??= _errorFields(
       entry,
       FlutterErrorDetails(exception: error, stack: stack),
     );
   } finally {
-    FlutterError.onError = previous;
-    debugPrint = previousPrint;
-    debugDisableShadows = previousShadows;
-    debugDefaultTargetPlatformOverride = previousPlatform;
+    scope.end();
   }
   // Released while the tree they point into is still mounted.
   for (final release in releases.reversed) {
@@ -529,21 +344,296 @@ Future<void> _capture(
   } catch (_) {}
   resolver?.dispose();
   while (tester.takeException() != null) {}
-  if (missingFonts.isNotEmpty) result['missing_fonts'] = [...missingFonts];
-  if (firstError == null && result['png'] == null) {
-    firstError = {
+  if (scope.missingFonts.isNotEmpty) {
+    result['missing_fonts'] = [...scope.missingFonts];
+  }
+  if (scope.firstError == null && result['png'] == null) {
+    scope.firstError = {
       'error': 'nothing was painted: the preview is not in the painted '
           'tree (does the shell or wrapper build its child?)',
       ..._entryAt(entry),
     };
   }
-  if (firstError case final error?) {
+  if (scope.firstError case final error?) {
     result['status'] = 'error';
     result.addAll(error);
   } else {
     result['status'] = 'ok';
   }
   _writeResult(config, result);
+}
+
+/// What one shot changes of the global state, and what it notes while it
+/// does. [begin] draws shadows and the run's platform, and notes each
+/// Flutter error and each google_fonts file that fails to load; [end]
+/// restores all of it.
+class _ShotScope(final ShutterEntry entry) {
+  /// The first error, described while the tree is still mounted: the
+  /// "relevant error-causing widget" location is looked up through live
+  /// elements.
+  Map<String, Object?>? firstError;
+
+  /// Every google_fonts file that failed to load, not just the first
+  /// error's: the CLI downloads them all before shooting again.
+  final missingFonts = <String>{};
+
+  late final bool _shadows;
+  late final TargetPlatform? _platform;
+  late final FlutterExceptionHandler? _onError;
+  late final DebugPrintCallback _print;
+
+  void begin(ShutterConfig config) {
+    // flutter_test paints an elevation as a solid outline in place of its
+    // shadow; a device paints the shadow. The binding checks the flag is
+    // restored when the test ends.
+    _shadows = debugDisableShadows;
+    debugDisableShadows = false;
+    // What defaultTargetPlatform reports, and so the platform a theme, a
+    // page transition, or an adaptive widget follows. The binding checks
+    // it is restored too.
+    _platform = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = config.platform;
+    final previous = _onError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      firstError ??= _errorFields(entry, details);
+      _noteMissingFonts(details.exceptionAsString());
+      previous?.call(details);
+    };
+    // google_fonts 8.2 and later report a font that fails to load only
+    // through debugPrint; the text is still drawn, in another font. Its
+    // public GoogleFonts.pendingFonts() cannot tell: under flutter_test
+    // the load fails within the first pumpWidget and a failed load leaves
+    // the pending set when it completes.
+    final previousPrint = _print = debugPrint;
+    debugPrint = (message, {wrapWidth}) {
+      if (message != null && _noteMissingFonts(message)) {
+        firstError ??= {
+          'error': message.split('\n').first.replaceFirst('Error: ', ''),
+          ..._entryAt(entry),
+        };
+      }
+      previousPrint(message, wrapWidth: wrapWidth);
+    };
+  }
+
+  void end() {
+    FlutterError.onError = _onError;
+    debugPrint = _print;
+    debugDisableShadows = _shadows;
+    debugDefaultTargetPlatformOverride = _platform;
+  }
+
+  /// Notes the google_fonts files [text] names; returns whether any was
+  /// new.
+  bool _noteMissingFonts(String text) {
+    final before = missingFonts.length;
+    missingFonts
+      ..addAll(_missingFont.allMatches(text).map((match) => match.group(1)!))
+      ..addAll(_missingAsset.allMatches(text).map((match) => match.group(1)!));
+    return missingFonts.length > before;
+  }
+}
+
+/// The dimensions [preview]'s size fixes: each finite one.
+(double?, double?) _fixedSize(Preview preview) {
+  final size = preview.size;
+  return (
+    size != null && size.width.isFinite ? size.width : null,
+    size != null && size.height.isFinite ? size.height : null,
+  );
+}
+
+/// Sets the view up as the run's device for [preview]: its size and
+/// pixel ratio, its keyboard and safe area insets, and the brightness,
+/// text scale, and locale it reports. Returns the logical viewport.
+Size _configureView(
+  WidgetTester tester,
+  ShutterConfig config,
+  Preview preview,
+) {
+  final (width, height) = _fixedSize(preview);
+  final viewport = switch (config.viewport) {
+    (final width, final height)? => Size(width, height),
+    null => Size(
+      width ?? _fallbackViewport.width,
+      height ?? _fallbackViewport.height,
+    ),
+  };
+  final ratio = config.pixelRatio;
+  tester.view.devicePixelRatio = ratio;
+  tester.view.physicalSize = _physical(viewport, ratio);
+  // The inset a device reports while its keyboard is up; the keyboard
+  // itself is drawn only as its tint.
+  final keyboard = config.keyboard;
+  if (keyboard != null) {
+    tester.view.viewInsets = FakeViewPadding(bottom: keyboard * ratio);
+  }
+  // The insets of a status bar, a notch, and a home indicator, none of
+  // them drawn. As on a device, the keyboard absorbs the bottom one from
+  // the padding, but not from the view padding.
+  if (config.safeArea case (final top, final bottom)?) {
+    tester.view.viewPadding = FakeViewPadding(
+      top: top * ratio,
+      bottom: bottom * ratio,
+    );
+    tester.view.padding = FakeViewPadding(
+      top: top * ratio,
+      bottom: math.max(0, bottom - (keyboard ?? 0)) * ratio,
+    );
+  }
+  // The run's, as the device's settings; a preview's own wins.
+  if (preview.brightness ?? config.brightness case final brightness?) {
+    tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  }
+  if (preview.textScaleFactor ?? config.textScale case final scale?) {
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+  }
+  // The device's locale, which an app widget, or a preview's own
+  // localizations without a locale, resolves its locale from.
+  if (config.locale case (final language, final script, final country)?) {
+    final locale = Locale.fromSubtags(
+      languageCode: language,
+      scriptCode: script,
+      countryCode: country,
+    );
+    tester.platformDispatcher.localesTestValue = [locale];
+    tester.platformDispatcher.localeTestValue = locale;
+  }
+  return viewport;
+}
+
+/// The tree [entry] is shot in, in a [viewport]: [preview]'s wrapper,
+/// theme, and localizations, and the shell, around the preview under a
+/// repaint boundary keyed [key]. [resolved] is told of the localizations'
+/// resolver as soon as there is one, for the caller to dispose of.
+Widget _tree(
+  ShutterConfig config,
+  ShutterEntry entry,
+  Preview preview,
+  Widget Function(Widget)? shell, {
+  required GlobalKey key,
+  required Size viewport,
+  required void Function(LocalizationsResolver resolver) resolved,
+}) {
+  final (width, height) = _fixedSize(preview);
+  final keyboard = config.keyboard;
+  final tint = config.keyboardTint;
+  Widget child = _subject(entry);
+  final wrapper = preview.wrapper;
+  if (wrapper != null) child = wrapper(child);
+  final theme = preview.theme;
+  if (theme != null) {
+    final inner = _withFallbackFonts(child);
+    child = Builder(builder: (context) => theme().apply(context, inner));
+  }
+  child = SizedBox(width: width, height: height, child: child);
+  // The keyboard's area, painted over what the app draws there: inside
+  // the captured region here, over the whole view with --capture screen
+  // (below), above menus and dialogs.
+  if (keyboard != null && tint != null && !config.screen) {
+    child = _KeyboardTint(
+      color: Color(tint),
+      top: viewport.height - keyboard,
+      bottom: viewport.height,
+      child: child,
+    );
+  }
+  child = RepaintBoundary(key: key, child: child);
+  // Without a finite height the preview gets unbounded height, as in a
+  // scrolling list, and is shot at its own height; the width stays
+  // bounded by the viewport, as on a screen, unless the entry is
+  // unbounded.
+  child = _withFallbackFonts(
+    OverflowBox(
+      alignment: Alignment.topLeft,
+      minWidth: 0,
+      minHeight: 0,
+      maxWidth: entry.unbounded ? double.infinity : null,
+      maxHeight: double.infinity,
+      child: child,
+    ),
+  );
+  final localizations = preview.localizations;
+  if (localizations != null) {
+    final data = localizations();
+    final resolver = LocalizationsResolver(
+      supportedLocales: data.supportedLocales,
+      locale: data.locale,
+      localeListResolutionCallback: data.localeListResolutionCallback,
+      localeResolutionCallback: data.localeResolutionCallback,
+      localizationsDelegates: data.localizationsDelegates,
+    );
+    resolved(resolver);
+    child = Localizations(
+      locale: resolver.locale,
+      delegates: resolver.localizationsDelegates.toList(),
+      child: child,
+    );
+  }
+  child = ((wrapper == null ? shell : null) ?? _defaultShell)(child);
+  if (keyboard != null && tint != null && config.screen) {
+    child = Stack(
+      alignment: Alignment.topLeft,
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: keyboard,
+          // Paint only: actions reach the app as without the tint.
+          child: IgnorePointer(child: ColoredBox(color: Color(tint))),
+        ),
+      ],
+    );
+  }
+  return child;
+}
+
+/// Draws [screen], else [boundary], at the run's pixel ratio to
+/// `<id>.png` in the run directory: its semantics tree with `semantics`,
+/// else what is painted. Returns the shot's `png` and `size` fields; none
+/// when the image could not be encoded.
+Future<Map<String, Object?>> _writePng(
+  WidgetTester tester,
+  ShutterConfig config,
+  String id, {
+  required RenderView? screen,
+  required RenderRepaintBoundary? boundary,
+}) async {
+  final ratio = config.pixelRatio;
+  final size = screen?.size ?? boundary!.size;
+  // The root layer already scales to the device pixel ratio, so it is
+  // drawn at 1 over its bounds in physical pixels.
+  final image = config.semantics
+      ? _semanticsImage(
+          tester,
+          screen == null ? boundary!.localToGlobal(Offset.zero) : .zero,
+          size,
+          ratio,
+        )
+      : _fitted(
+          screen == null
+              ? boundary!.toImageSync(pixelRatio: ratio)
+              : (screen.debugLayer! as OffsetLayer).toImageSync(
+                  screen.paintBounds,
+                ),
+          _physical(size, ratio),
+        );
+  final bytes = await tester.runAsync(
+    () => image.toByteData(format: ui.ImageByteFormat.png),
+  );
+  image.dispose();
+  if (bytes == null) return const {};
+  final png = '$id.png';
+  File('${config.runDir}/$png').writeAsBytesSync(
+    bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+  );
+  return {
+    'png': png,
+    'size': [_round(size.width), _round(size.height)],
+  };
 }
 
 /// Paints [color] over the part of its child that lies between [top] and

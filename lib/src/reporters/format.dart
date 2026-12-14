@@ -73,46 +73,84 @@ String formatLocale(String? locale) => switch (locale) {
 /// `semantics` for a run of `shutter semantics`, else `paint`.
 String formatImage(bool semantics) => semantics ? 'semantics' : 'paint';
 
-/// The `image`, `platform`, `pixel_ratio`, `safe_area`, `brightness`,
-/// `text_scale`, `locale`, `actions`, `capture`, `viewport`, `keyboard`,
-/// `keyboard_tint`, and `network_images` lines of a run's [setup], each
-/// only when set (`platform` when not Android, `pixel_ratio`,
-/// `brightness`, and `text_scale` when not the default).
+/// One field of a run's setup in a report: its key, its value as the
+/// report writes it, and whether that is the setup's default.
+typedef SetupField = ({String key, String value, bool isDefault});
+
+/// The fields of [setup] a report writes, in the order it writes them.
+List<SetupField> setupFields(RunSetup setup) => [
+  (
+    key: 'image',
+    value: formatImage(setup.semantics),
+    isDefault: !setup.semantics,
+  ),
+  (
+    key: 'platform',
+    value: setup.platform.name,
+    isDefault: setup.platform == ShotPlatform.android,
+  ),
+  (
+    key: 'pixel_ratio',
+    value: formatNumber(setup.pixelRatio),
+    isDefault: setup.pixelRatio == defaultPixelRatio,
+  ),
+  (
+    key: 'safe_area',
+    value: formatSafeArea(setup.safeArea),
+    isDefault: setup.safeArea == null,
+  ),
+  (
+    key: 'brightness',
+    value: setup.brightness.name,
+    isDefault: setup.brightness == ShotBrightness.light,
+  ),
+  (
+    key: 'text_scale',
+    value: formatNumber(setup.textScale),
+    isDefault: setup.textScale == 1,
+  ),
+  (
+    key: 'locale',
+    value: formatLocale(setup.locale),
+    isDefault: setup.locale == null,
+  ),
+  (
+    key: 'actions',
+    value: formatActions(setup.actions),
+    isDefault: setup.actions.isEmpty,
+  ),
+  (
+    key: 'capture',
+    value: formatCapture(setup.screen),
+    isDefault: !setup.screen,
+  ),
+  (
+    key: 'viewport',
+    value: formatViewport(setup.viewport),
+    isDefault: setup.viewport == null,
+  ),
+  (
+    key: 'keyboard',
+    value: formatKeyboard(setup.keyboard),
+    isDefault: setup.keyboard == null,
+  ),
+  (
+    key: 'keyboard_tint',
+    value: formatKeyboardTint(setup.keyboardTint),
+    isDefault: setup.keyboardTint == null,
+  ),
+  (
+    key: 'network_images',
+    value: formatNetworkImages(setup.networkImages),
+    isDefault: setup.networkImages.isEmpty,
+  ),
+];
+
+/// The lines of the [setupFields] of a run's [setup] that are not the
+/// default.
 void writeSetup(StringBuffer body, RunSetup setup) {
-  if (setup.semantics) body.writeln('image: ${formatImage(true)}');
-  if (setup.platform != ShotPlatform.android) {
-    body.writeln('platform: ${setup.platform.name}');
-  }
-  if (setup.pixelRatio != defaultPixelRatio) {
-    body.writeln('pixel_ratio: ${formatNumber(setup.pixelRatio)}');
-  }
-  if (setup.safeArea case final safeArea?) {
-    body.writeln('safe_area: ${formatSafeArea(safeArea)}');
-  }
-  if (setup.brightness != ShotBrightness.light) {
-    body.writeln('brightness: ${setup.brightness.name}');
-  }
-  if (setup.textScale != 1) {
-    body.writeln('text_scale: ${formatNumber(setup.textScale)}');
-  }
-  if (setup.locale case final locale?) {
-    body.writeln('locale: ${formatLocale(locale)}');
-  }
-  if (setup.actions.isNotEmpty) {
-    body.writeln('actions: ${formatActions(setup.actions)}');
-  }
-  if (setup.screen) body.writeln('capture: ${formatCapture(true)}');
-  if (setup.viewport case final viewport?) {
-    body.writeln('viewport: ${formatViewport(viewport)}');
-  }
-  if (setup.keyboard case final keyboard?) {
-    body.writeln('keyboard: ${formatKeyboard(keyboard)}');
-  }
-  if (setup.keyboardTint case final tint?) {
-    body.writeln('keyboard_tint: ${formatKeyboardTint(tint)}');
-  }
-  if (setup.networkImages.isNotEmpty) {
-    body.writeln('network_images: ${formatNetworkImages(setup.networkImages)}');
+  for (final (:key, :value, :isDefault) in setupFields(setup)) {
+    if (!isDefault) body.writeln('$key: $value');
   }
 }
 

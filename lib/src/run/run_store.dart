@@ -38,12 +38,11 @@ StoredRun loadRun(
     final dir = p.join(project.runsDir, ids[ids.length - 1 - back]);
     return StoredRun(dir, RunManifest.read(dir));
   }
-  for (final candidate in [
-    p.join(workingDirectory, argument),
-    p.join(project.runsDir, argument),
+  for (final dir in [
+    p.normalize(p.join(workingDirectory, argument)),
+    p.normalize(p.join(project.runsDir, argument)),
   ]) {
-    if (File(p.join(candidate, manifestFileName)).existsSync()) {
-      final dir = p.normalize(candidate);
+    if (File(p.join(dir, manifestFileName)).existsSync()) {
       return StoredRun(dir, RunManifest.read(dir));
     }
   }

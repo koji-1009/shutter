@@ -47,6 +47,30 @@ void main() {
     );
   });
 
+  test('loadRun looks for the manifest in the directory it reads, a link '
+      'followed by .. included', () {
+    final project = Project.load(createProject());
+    writeRun(project, 'r1');
+    // `runs/link/..` is `runs` once normalised, but `elsewhere` to the
+    // file system.
+    final elsewhere = p.join(project.root, 'elsewhere');
+    Directory(p.join(elsewhere, 'inner')).createSync(recursive: true);
+    Directory(p.join(elsewhere, 'r2')).createSync();
+    const RunManifest(run: 'r2', shots: []).write(p.join(elsewhere, 'r2'));
+    Link(p.join(project.runsDir, 'link'))
+        .createSync(p.join(elsewhere, 'inner'));
+    StoredRun load(String id) => loadRun(
+      project,
+      p.join('link', '..', id),
+      workingDirectory: project.runsDir,
+    );
+    expect(load('r1').dir, p.join(project.runsDir, 'r1'));
+    expect(
+      () => load('r2'),
+      throwsA(isA<ShutterException>().having((e) => e.exitCode, 'code', 66)),
+    );
+  });
+
   test('latest and latest~N count back from the newest run by time, then '
       'suffix, skipping runs without a manifest', () {
     final project = Project.load(createProject());

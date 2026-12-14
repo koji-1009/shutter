@@ -14,7 +14,7 @@ typedef EngineFactory = Engine Function(FlutterSdk sdk);
 /// the defaults; tests substitute a directory, a clock, an environment,
 /// and a fake engine.
 class ShutterContext {
-  ShutterContext({
+  new({
     String? workingDirectory,
     DateTime Function()? clock,
     Map<String, String>? environment,

@@ -41,7 +41,7 @@ typedef _Pass = ({
 /// `.dart_tool/shutter/test/<run-id>/`, runs it with `flutter test`, and
 /// deletes the directory.
 class FlutterTestEngine implements Engine {
-  FlutterTestEngine({
+  new({
     required this.sdk,
     ProcessRunner? processRunner,
     this.fetchFont,

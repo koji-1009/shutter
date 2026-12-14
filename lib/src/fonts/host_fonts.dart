@@ -197,7 +197,7 @@ class HostFallback(
   final Map<String, List<String>> listed,
 ) {
   /// The fallback of this machine, with its index in [project].
-  factory HostFallback.forHost(Project project) => HostFallback(
+  factory forHost(Project project) => HostFallback(
     Platform.operatingSystem,
     HostFontIndex(
       hostFontDirs(Platform.operatingSystem, Platform.environment),

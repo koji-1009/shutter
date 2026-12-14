@@ -1,7 +1,9 @@
+/// @docImport '../run/shot_run.dart';
+/// @docImport '../shutter_exception.dart';
+library;
+
 import '../context.dart';
 import '../diff/run_diff.dart';
-import '../run/shot_run.dart';
-import '../shutter_exception.dart';
 import 'compare.dart';
 import 'diff_types.dart';
 

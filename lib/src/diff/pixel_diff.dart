@@ -11,7 +11,7 @@ class Rgba(
   final Uint8List bytes,
 ) {
   /// Decodes [png] and converts it to 8-bit RGBA.
-  factory Rgba.decode(Uint8List png) {
+  factory decode(Uint8List png) {
     final image = img.decodePng(png);
     if (image == null) throw const FormatException('not a PNG');
     final rgba = image.convert(format: img.Format.uint8, numChannels: 4);

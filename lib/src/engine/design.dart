@@ -56,7 +56,7 @@ class const DesignSupport({
   /// resolved packages. The default shell follows the project's direct
   /// dependencies: `material_ui`, then `cupertino_ui`, then the SDK's
   /// Material, then none.
-  factory DesignSupport.detect(Project project, FlutterSdk sdk) {
+  factory detect(Project project, FlutterSdk sdk) {
     bool isAvailable(DesignLibrary library) => switch (library.package) {
       final package? => project.packageRoot(package) != null,
       null => File(

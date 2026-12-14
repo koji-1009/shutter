@@ -255,8 +255,7 @@ Widget f() => const Text('');
     })).single.candidates;
     expect(c.map((c) => c.annotation), [
       r'const $i0.Preview(brightness: $i1.Brightness.dark)',
-      (r'const $i2.P(spec: $i2.Spec.big, specs: [$i2.Spec.big], '
-          r'size: $i1.Size($i3.double.infinity, 1))'),
+      r'const $i2.P(spec: $i2.Spec.big, specs: [$i2.Spec.big], size: $i1.Size($i3.double.infinity, 1))',
       r'const $i2.P(spec: $i2.Spec.named())',
       r'const $i2.P(spec: $i2.Spec.new())',
       r'const $i2.P(spec: $i2.Spec.wrap($i2.Spec.big))',
@@ -299,8 +298,7 @@ w.Widget a() => const w.Text('');
     })).single;
     expect(library.imports, [
       r"import 'package:flutter/widget_previews.dart' as $i0;",
-      ("import 'package:app/preview/names.dart' if (dart.library.io) "
-          r"'package:app/preview/io_names.dart' as $i1;"),
+      r"import 'package:app/preview/names.dart' if (dart.library.io) 'package:app/preview/io_names.dart' as $i1;",
       r"import 'package:flutter/widgets.dart' as $i2;",
       r"import 'dart:core' as $i3;",
       r"import 'package:app/preview/a.dart' as $i4;",

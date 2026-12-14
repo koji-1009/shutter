@@ -1,3 +1,7 @@
+/// @docImport '../shutter_exception.dart';
+/// @docImport 'diff.dart';
+library;
+
 import 'dart:io';
 
 import 'package:image/image.dart' as img;
@@ -15,7 +19,6 @@ import '../run/run_store.dart';
 import '../run/setup.dart';
 import '../run/shot_run.dart';
 import '../run/timestamp_id.dart';
-import '../shutter_exception.dart';
 import 'diff_types.dart';
 
 /// Compares the runs [before] and [after] as [diff] does, in the project
@@ -64,11 +67,11 @@ Future<ShotDiff> compare(
   );
 }
 
-/// Renders [text] once for every size of sheet the diff of [runs] will
-/// write into [dir], to the room that sheet has between its gutters and
-/// at the size of its captions, keyed by [CompositeLayout.title]. Returns
-/// the titles, and why a title is missing from, or does not fit, some
-/// sheets.
+/// Renders [text] once for every size of sheet the diff of [before] and
+/// [after] will write into [dir], to the room that sheet has between its
+/// gutters and at the size of its captions, keyed by
+/// [CompositeLayout.title]. Returns the titles, and why a title is missing
+/// from, or does not fit, some sheets.
 ///
 /// No title when no entry can take a sheet, so that a diff needing no
 /// title needs no Flutter either; a render that failed leaves those
@@ -122,7 +125,6 @@ Future<(Map<(int, int), img.Image>, List<String>)> _titles(
           ),
           runDir: scratch,
           settleMs: 0,
-          setup: setup,
         ),
       );
       final png = switch (shots) {

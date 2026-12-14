@@ -51,7 +51,7 @@ class TextCommand({
 
 /// A markdown document cut at its `## ` headings, outside fenced code.
 class TextSections {
-  TextSections(String text) {
+  new(String text) {
     final lines = text.split('\n');
     final headings = <int>[];
     var fenced = false;
@@ -86,7 +86,7 @@ class TextSections {
   /// GitHub makes the anchor of an ASCII heading.
   static String slug(String heading) => heading
       .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9 _-]'), '')
+      .replaceAll(RegExp('[^a-z0-9 _-]'), '')
       .replaceAll(' ', '-');
 
   static String _join(Iterable<String> lines) =>

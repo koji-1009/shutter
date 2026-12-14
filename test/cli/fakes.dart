@@ -9,7 +9,7 @@ import '../helpers.dart';
 
 /// Engine returning [shots], writing [bytes] for each shot naming a PNG.
 class FakeEngine implements Engine {
-  FakeEngine(this.shots, {Uint8List? bytes}) : bytes = bytes ?? pngBytes;
+  new(this.shots, {Uint8List? bytes}) : bytes = bytes ?? pngBytes;
 
   /// Their PNGs file names in the run directory.
   final List<ShotResult> shots;

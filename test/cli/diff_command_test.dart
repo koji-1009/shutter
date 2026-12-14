@@ -132,7 +132,7 @@ void main() {
     expect(request.libraries, isEmpty);
     expect(request.setup.shell, isNull);
     final widget = request.widget!;
-    expect(widget.source, contains(r"Text('検索フィールド'"));
+    expect(widget.source, contains("Text('検索フィールド'"));
     // The size the narrowest sheet's captions read at.
     expect(widget.source, contains('fontSize: 11.0'));
     // Half the room between the narrowest sheet's gutters, in logical

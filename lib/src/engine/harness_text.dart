@@ -2,7 +2,7 @@
 /// runtime half of the `flutter_test` engine. It is plain Flutter test code:
 /// it depends on `flutter` and `flutter_test` only, so the target project
 /// gains no dependency on shutter. The generated `shutter_test.dart` calls
-/// [run] with the scanned entries; each preview becomes one `testWidgets`
+/// `run` with the scanned entries; each preview becomes one `testWidgets`
 /// that writes `<id>.png` and `.results/<id>.json` into the run directory,
 /// `.dart_tool/shutter/runs/<run-id>/`.
 ///

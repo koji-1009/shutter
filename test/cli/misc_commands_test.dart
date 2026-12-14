@@ -249,7 +249,7 @@ void main() {
     );
   });
 
-  test('default context reads the real process state', () async {
+  test('default context reads the real process state', () {
     final context = ShutterContext();
     expect(context.workingDirectory, Directory.current.path);
     expect(context.clock().isUtc, isFalse);

@@ -48,7 +48,7 @@ final class const ShotFile(
 
 /// What a shot's PNG holds, as `--capture`.
 sealed class ShotCapture {
-  const ShotCapture();
+  const new();
 
   /// What `--capture`, the manifest, and the reports call it.
   String get name;
@@ -61,7 +61,7 @@ String imageName({required bool semantics}) =>
 
 /// The preview alone.
 final class PreviewCapture extends ShotCapture {
-  const PreviewCapture();
+  const new();
 
   @override
   String get name => 'preview';

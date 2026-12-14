@@ -64,14 +64,12 @@ void main() {
       '${WidgetExpression('A()')}',
       'WidgetExpression(expression: A(), imports: [])',
     );
-    valueType(() => PreviewCapture(), [
-      const ScreenCapture(),
-    ], 'PreviewCapture()');
+    valueType(PreviewCapture.new, [const ScreenCapture()], 'PreviewCapture()');
     valueType(() => ScreenCapture(viewport: LogicalSize(390, 844)), [
       const ScreenCapture(),
       const PreviewCapture(),
     ], 'ScreenCapture(viewport: 390x844)');
-    valueType(() => ScreenCapture(), [
+    valueType(ScreenCapture.new, [
       const ScreenCapture(viewport: LogicalSize(390, 844)),
     ], 'ScreenCapture()');
     valueType(() => Keyboard(336, tint: 0x809E9E9E), [

@@ -15,7 +15,7 @@ import 'package:yaml/yaml.dart';
 import '../helpers.dart';
 import 'e2e_helpers.dart';
 
-/// [shot]'s PNG in [run].
+/// [shot]'s PNG.
 img.Image _png(ShotResult shot) =>
     img.decodePng(File(shot.png!).readAsBytesSync())!;
 

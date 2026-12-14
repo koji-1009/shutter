@@ -92,7 +92,7 @@ void main() {
         'agent': {...TextSections(agentText).keys, 'all'},
         'manual': {...TextSections(manualText).keys, 'all'},
       };
-      final reference = RegExp(r'`shutter (agent|manual) ([a-z0-9_-]+)`');
+      final reference = RegExp('`shutter (agent|manual) ([a-z0-9_-]+)`');
       for (final path in [
         'README.md',
         'doc/agent.md',

@@ -38,7 +38,7 @@ class Project({
 }) {
   /// Walks up from [start] to the first directory containing a
   /// `pubspec.yaml` and reads the fields shutter needs.
-  factory Project.find(String start) {
+  factory find(String start) {
     var dir = p.normalize(p.absolute(start));
     while (!File(p.join(dir, 'pubspec.yaml')).existsSync()) {
       final parent = p.dirname(dir);
@@ -53,7 +53,7 @@ class Project({
   }
 
   /// Reads `<root>/pubspec.yaml`.
-  factory Project.load(String root) {
+  factory load(String root) {
     final pubspecPath = p.join(root, 'pubspec.yaml');
     final Object? yaml;
     try {

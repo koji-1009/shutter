@@ -3,7 +3,7 @@ import 'package:collection/collection.dart';
 /// What a shot run is doing, as it does it; each event's [message] is a
 /// line for a log.
 sealed class ShotProgress {
-  const ShotProgress();
+  const new();
 
   /// One line describing the event, e.g. `rendered 03a31f8f5d859fec.0`.
   String get message;

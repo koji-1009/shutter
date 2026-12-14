@@ -17,7 +17,7 @@ class const GoogleFontFile({
   /// Size in bytes.
   required final int length,
 }) {
-  factory GoogleFontFile.fromJson(Map<String, Object?> json) => GoogleFontFile(
+  factory fromJson(Map<String, Object?> json) => GoogleFontFile(
     family: json['family'] as String,
     weight: json['weight'] as int,
     italic: json['italic'] as bool,

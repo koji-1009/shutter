@@ -1,3 +1,6 @@
+/// @docImport 'shot.dart';
+library;
+
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -152,10 +155,7 @@ Future<ShotRun> shoot(
       throw ShutterException.usage(
         'widget width must be > 0 and finite (got $size).',
       ),
-    WidgetExpression(size: final LogicalSize size) => _size(
-      size,
-      'widget size',
-    ),
+    WidgetExpression(:final LogicalSize size) => _size(size, 'widget size'),
     _ => null,
   };
   return (locale: tag, widgetSize: widgetSize);

@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:shutter/src/diff/composite.dart';
 import 'package:shutter/src/diff/pixel_diff.dart';
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -33,7 +34,7 @@ void main() {
     expect(before.exitCode, 2, reason: before.stdout + before.stderr);
     // The run directory the agent is told to pass to diff.
     final beforeRun = (loadYaml(before.stdout) as YamlMap)['run'] as String;
-    final manifest = RunManifest.read(beforeRun);
+    final manifest = readRun(beforeRun);
     expect(manifest.shots, hasLength(20));
     expect(
       manifest.shots
@@ -50,11 +51,11 @@ void main() {
     final button = manifest.shots.singleWhere(
       (s) => s.name == 'PrimaryButton / short',
     );
-    expect(button.size!.$2, 56);
-    final bytes = File(p.join(beforeRun, button.png)).readAsBytesSync();
+    expect(button.size!.height, 56);
+    final bytes = File(button.png!).readAsBytesSync();
     // PNG IHDR: width and height at bytes 16..23, rendered at 2x.
     final header = ByteData.sublistView(bytes, 16, 24);
-    expect(header.getUint32(0), closeTo(button.size!.$1 * 2, 1));
+    expect(header.getUint32(0), closeTo(button.size!.width * 2, 1));
     expect(header.getUint32(4), 112);
     final network = manifest.shots.singleWhere(
       (s) => s.name == 'Avatar / network image',

@@ -133,9 +133,19 @@ void main() {
         ShotRun(id: 'r2', dir: dir, shots: const [shot]),
         const ShotRun(id: 'r1', dir: '/app/runs/r2', shots: [shot]),
         ShotRun(id: 'r1', dir: dir, shots: const []),
+        ShotRun(
+          id: 'r1',
+          dir: dir,
+          shots: const [shot],
+          setup: const ShotSetup(semantics: true),
+        ),
       ],
       'ShotRun(id: r1, dir: /app/runs/r1, shots: '
       '[ShotResult(id: a.0, status: ok, name: a)])',
+    );
+    expect(
+      '${const ShotRun(id: 'r', dir: '/r', shots: [], setup: ShotSetup(semantics: true))}',
+      startsWith('ShotRun(id: r, dir: /r, shots: [], setup: ShotSetup('),
     );
     dir = '/app/runs/r0';
     valueType(

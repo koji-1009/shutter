@@ -8,6 +8,10 @@ import 'package:path/path.dart' as p;
 import 'package:shutter/src/cli/io_sinks.dart';
 import 'package:shutter/src/context.dart';
 import 'package:shutter/src/entry_point.dart';
+import 'package:shutter/src/project/project.dart';
+import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/setup.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 
 /// A temporary directory removed after the current test.
@@ -141,6 +145,45 @@ Uint8List png(int width, int height, [List<int> rgba = const [0, 0, 0, 255]]) {
   final image = img.Image(width: width, height: height, numChannels: 4);
   img.fill(image, color: img.ColorRgba8(rgba[0], rgba[1], rgba[2], rgba[3]));
   return img.encodePng(image);
+}
+
+/// [shot] with its PNG, given as a file name, inside the run directory
+/// [dir], as an engine returns it and a run holds it.
+ShotResult inRun(ShotResult shot, String dir) => ShotResult(
+  id: shot.id,
+  status: shot.status,
+  name: shot.name,
+  file: shot.file,
+  line: shot.line,
+  size: shot.size,
+  brightness: shot.brightness,
+  textScaleFactor: shot.textScaleFactor,
+  png: switch (shot.png) {
+    final png? => p.join(dir, png),
+    null => null,
+  },
+  error: shot.error,
+  at: shot.at,
+);
+
+/// Writes run [id] under [project]'s runs directory, holding [shots]
+/// (see [inRun]) and shot with [setup]. Returns it.
+ShotRun addRun(
+  Project project,
+  String id, {
+  List<ShotResult> shots = const [],
+  ShotSetup setup = const ShotSetup(),
+}) {
+  final dir = p.join(project.runsDir, id);
+  Directory(dir).createSync(recursive: true);
+  final run = ShotRun(
+    id: id,
+    dir: dir,
+    shots: [for (final shot in shots) inRun(shot, dir)],
+    setup: setup,
+  );
+  writeRun(run);
+  return run;
 }
 
 /// Output of one CLI invocation.

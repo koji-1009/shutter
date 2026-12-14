@@ -5,8 +5,10 @@ import 'dart:io';
 
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
+import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/setup.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -14,8 +16,8 @@ import '../helpers.dart';
 import 'e2e_helpers.dart';
 
 /// [shot]'s PNG in [run].
-img.Image _png(String run, Shot shot) =>
-    img.decodePng(File(p.join(run, shot.png!)).readAsBytesSync())!;
+img.Image _png(ShotResult shot) =>
+    img.decodePng(File(shot.png!).readAsBytesSync())!;
 
 /// The color of [image] at ([x], [y]).
 (int, int, int) _color(img.Image image, int x, int y) {
@@ -49,7 +51,7 @@ Widget ratio() => Builder(
       '--pixel-ratio',
       '3',
     ]);
-    final (screen, screenShots) = await shootIn(root, [
+    final (_, screenShots) = await shootIn(root, [
       file,
       '--pixel-ratio',
       '3',
@@ -65,26 +67,23 @@ Widget ratio() => Builder(
         reason: shots['Ratio']!.error,
       );
     }
-    final plainPng = _png(plain, plainShots['Ratio']!);
+    final plainPng = _png(plainShots['Ratio']!);
     expect((plainPng.width, plainPng.height), (40, 20));
     expect(_color(plainPng, 5, 5), (0, 255, 0));
-    final densePng = _png(dense, denseShots['Ratio']!);
+    final densePng = _png(denseShots['Ratio']!);
     expect((densePng.width, densePng.height), (60, 30));
     expect(_color(densePng, 5, 5), (0, 0, 255));
-    final screenPng = _png(screen, screenShots['Ratio']!);
+    final screenPng = _png(screenShots['Ratio']!);
     expect((screenPng.width, screenPng.height), (90, 60));
     // The shot's size stays logical.
-    expect(denseShots['Ratio']!.size, (20.0, 10.0));
-    expect(RunManifest.read(dense).setup.pixelRatio, 3);
-    expect(
-      RunManifest.read(plain).setup.pixelRatio,
-      const ShotSetup().pixelRatio,
-    );
+    expect(denseShots['Ratio']!.size, const LogicalSize(20, 10));
+    expect(readRun(dense).setup.pixelRatio, 3);
+    expect(readRun(plain).setup.pixelRatio, const ShotSetup().pixelRatio);
 
     final tree = await shutter(root, ['semantics', file, '--pixel-ratio', '3']);
     expect(tree.exitCode, 0, reason: tree.stdout + tree.stderr);
     final treeRun = (loadYaml(tree.stdout) as YamlMap)['run'] as String;
-    final treePng = _png(treeRun, RunManifest.read(treeRun).shots.single);
+    final treePng = _png(readRun(treeRun).shots.single);
     expect((treePng.width, treePng.height), (60, 30));
 
     final diff = await shutter(root, ['diff', plain, dense]);
@@ -102,12 +101,8 @@ import 'package:flutter/widget_previews.dart';
 Widget odd() => const ColoredBox(color: Color(0xFF00FF00));
 ''');
     const odd = 'lib/preview/odd_ratio_preview.dart';
-    final (oddRun, oddShots) = await shootIn(root, [
-      odd,
-      '--pixel-ratio',
-      '2.2',
-    ]);
-    final (oddScreen, oddScreenShots) = await shootIn(root, [
+    final (_, oddShots) = await shootIn(root, [odd, '--pixel-ratio', '2.2']);
+    final (_, oddScreenShots) = await shootIn(root, [
       odd,
       '--pixel-ratio',
       '2.2',
@@ -125,13 +120,13 @@ Widget odd() => const ColoredBox(color: Color(0xFF00FF00));
     expect(oddTree.exitCode, 0, reason: oddTree.stdout + oddTree.stderr);
     final oddTreeRun = (loadYaml(oddTree.stdout) as YamlMap)['run'] as String;
     for (final (png, size) in [
-      (_png(oddRun, oddShots['Odd']!), (55, 22)),
-      (_png(oddScreen, oddScreenShots['Odd']!), (110, 44)),
-      (_png(oddTreeRun, RunManifest.read(oddTreeRun).shots.single), (55, 22)),
+      (_png(oddShots['Odd']!), (55, 22)),
+      (_png(oddScreenShots['Odd']!), (110, 44)),
+      (_png(readRun(oddTreeRun).shots.single), (55, 22)),
     ]) {
       expect((png.width, png.height), size);
     }
-    expect(_color(_png(oddRun, oddShots['Odd']!), 54, 21), (0, 255, 0));
+    expect(_color(_png(oddShots['Odd']!), 54, 21), (0, 255, 0));
   });
 
   test('--safe-area pads the view: SafeArea keeps out of it, and a keyboard '
@@ -166,7 +161,7 @@ Widget viewPadding() => Builder(
       '--safe-area',
       '10,5',
     ]);
-    final (typing, typingShots) = await shootIn(root, [
+    final (_, typingShots) = await shootIn(root, [
       file,
       '--safe-area',
       '10,5',
@@ -179,35 +174,35 @@ Widget viewPadding() => Builder(
       }
     }
     // Rows at 2x: the top inset ends at 20, the bottom one starts at 70.
-    final plainPng = _png(plain, plainShots['SafeArea']!);
+    final plainPng = _png(plainShots['SafeArea']!);
     expect(
       [
         for (final y in [5, 40, 75]) _color(plainPng, 5, y),
       ],
       [green, green, green],
     );
-    final paddedPng = _png(padded, paddedShots['SafeArea']!);
+    final paddedPng = _png(paddedShots['SafeArea']!);
     expect(
       [
         for (final y in [5, 40, 75]) _color(paddedPng, 5, y),
       ],
       [red, green, red],
     );
-    final typingPng = _png(typing, typingShots['SafeArea']!);
+    final typingPng = _png(typingShots['SafeArea']!);
     expect(
       [
         for (final y in [5, 40, 75]) _color(typingPng, 5, y),
       ],
       [red, green, green],
     );
-    for (final (run, shots) in [(padded, paddedShots), (typing, typingShots)]) {
-      expect(_color(_png(run, shots['ViewPadding']!), 5, 5), (0, 0, 255));
+    for (final shots in [paddedShots, typingShots]) {
+      expect(_color(_png(shots['ViewPadding']!), 5, 5), (0, 0, 255));
     }
     expect(
-      RunManifest.read(padded).setup.safeArea,
+      readRun(padded).setup.safeArea,
       const SafeAreaInsets(top: 10, bottom: 5),
     );
-    expect(RunManifest.read(plain).setup.safeArea, isNull);
+    expect(readRun(plain).setup.safeArea, isNull);
 
     final diff = await shutter(root, ['diff', plain, padded]);
     expect(diff.exitCode, 1, reason: diff.stdout + diff.stderr);
@@ -267,27 +262,20 @@ Widget own() => _appearance();
         expect(shot.status, ShotStatus.ok, reason: shot.error);
       }
     }
-    (int, int, int) color(String run, Shot shot, int x) =>
-        _color(_png(run, shot), x, 10);
+    (int, int, int) color(ShotResult shot, int x) => _color(_png(shot), x, 10);
     expect(
-      [
-        color(plain, plainShots['Device']!, 10),
-        color(plain, plainShots['Device']!, 30),
-      ],
+      [color(plainShots['Device']!, 10), color(plainShots['Device']!, 30)],
       [off, off],
     );
     expect(
-      [
-        color(set, setShots['Device']!, 10),
-        color(set, setShots['Device']!, 30),
-      ],
+      [color(setShots['Device']!, 10), color(setShots['Device']!, 30)],
       [on, on],
     );
     expect(
-      [color(set, setShots['Own']!, 10), color(set, setShots['Own']!, 30)],
+      [color(setShots['Own']!, 10), color(setShots['Own']!, 30)],
       [off, off],
     );
-    final setup = RunManifest.read(set).setup;
+    final setup = readRun(set).setup;
     expect((setup.brightness, setup.textScale), (ShotBrightness.dark, 1.3));
 
     final diff = await shutter(root, ['diff', plain, set]);
@@ -345,10 +333,10 @@ Widget resolved() => Builder(
       }
     }
     for (final name in ['Platform', 'Resolved']) {
-      expect(_color(_png(plain, plainShots[name]!), 10, 10), (0, 255, 0));
-      expect(_color(_png(japanese, japaneseShots[name]!), 10, 10), (0, 0, 255));
+      expect(_color(_png(plainShots[name]!), 10, 10), (0, 255, 0));
+      expect(_color(_png(japaneseShots[name]!), 10, 10), (0, 0, 255));
     }
-    expect(RunManifest.read(japanese).setup.locale, 'ja-JP');
+    expect(readRun(japanese).setup.locale, 'ja-JP');
 
     final diff = await shutter(root, ['diff', plain, japanese]);
     expect(diff.exitCode, 1, reason: diff.stdout + diff.stderr);
@@ -395,15 +383,11 @@ Widget back() => const Material(child: BackButtonIcon());
       }
     }
     for (final x in [5, 15]) {
-      expect(_color(_png(android, androidShots['Platform']!), x * 2, 10), (
-        0,
-        255,
-        0,
-      ));
-      expect(_color(_png(ios, iosShots['Platform']!), x * 2, 10), (0, 0, 255));
+      expect(_color(_png(androidShots['Platform']!), x * 2, 10), (0, 255, 0));
+      expect(_color(_png(iosShots['Platform']!), x * 2, 10), (0, 0, 255));
     }
-    expect(RunManifest.read(ios).setup.platform, ShotPlatform.ios);
-    expect(RunManifest.read(android).setup.platform, ShotPlatform.android);
+    expect(readRun(ios).setup.platform, ShotPlatform.ios);
+    expect(readRun(android).setup.platform, ShotPlatform.android);
 
     // The back button is iOS's chevron, not Android's arrow.
     final diff = await shutter(root, ['diff', android, ios]);

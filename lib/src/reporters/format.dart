@@ -2,11 +2,12 @@ import '../numbers.dart';
 import '../run/logical_size.dart';
 import '../run/manifest.dart';
 import '../run/setup.dart';
+import '../run/shot_run.dart';
 import 'yaml_scalar.dart';
 
 /// `[200, 56]`.
-String formatSize((double, double) size) =>
-    '[${formatNumber(size.$1)}, ${formatNumber(size.$2)}]';
+String formatSize(LogicalSize size) =>
+    '[${formatNumber(size.width)}, ${formatNumber(size.height)}]';
 
 /// `{path: ..., sha256: ...}`.
 String formatFile(ShotFile file) =>
@@ -24,7 +25,8 @@ Map<String, String> setupFields(ShotSetup setup) => {
   'platform': setup.platform.name,
   'pixel_ratio': formatNumber(setup.pixelRatio),
   'safe_area': switch (setup.safeArea) {
-    SafeAreaInsets(:final top, :final bottom)? => formatSize((top, bottom)),
+    SafeAreaInsets(:final top, :final bottom)? =>
+      '[${formatNumber(top)}, ${formatNumber(bottom)}]',
     null => 'none',
   },
   'brightness': setup.brightness.name,
@@ -39,8 +41,7 @@ Map<String, String> setupFields(ShotSetup setup) => {
   'capture': setup.capture is ScreenCapture ? 'screen' : 'preview',
   // The default is the viewport the preview's size gives.
   'viewport': switch (setup.capture) {
-    ScreenCapture(viewport: LogicalSize(:final width, :final height)) =>
-      formatSize((width, height)),
+    ScreenCapture(:final viewport?) => formatSize(viewport),
     _ => 'default',
   },
   'keyboard': switch (setup.keyboard) {
@@ -70,7 +71,7 @@ String listHeader(String key, int length) => length == 0 ? '$key: []' : '$key:';
 
 /// The fields every report entry starts with: [shot]'s id, [status], and
 /// what describes the shot.
-void writeEntryHead(StringBuffer body, String status, Shot shot) {
+void writeEntryHead(StringBuffer body, String status, ShotResult shot) {
   body
     ..writeln('  - id: ${yamlScalar(shot.id)}')
     ..writeln('    status: $status')
@@ -90,7 +91,7 @@ void writeEntryHead(StringBuffer body, String status, Shot shot) {
 }
 
 /// `error` / `at` of [shot].
-void writeError(StringBuffer body, Shot shot) {
+void writeError(StringBuffer body, ShotResult shot) {
   if (shot.error case final error?) {
     body.writeln('    error: ${yamlScalar(error)}');
   }

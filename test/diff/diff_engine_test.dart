@@ -7,50 +7,69 @@ import 'package:shutter/src/diff/diff_engine.dart';
 import 'package:shutter/src/diff/run_diff.dart';
 import 'package:shutter/src/run/interaction.dart';
 import 'package:shutter/src/run/logical_size.dart';
-import 'package:shutter/src/run/manifest.dart';
-import 'package:shutter/src/run/run_store.dart';
 import 'package:shutter/src/run/setup.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
 
-StoredRun run(String name, List<Shot> shots, Map<String, List<int>> pngs) {
+/// Run [name] in a new directory, holding [shots] (see [inRun]) and the
+/// files [pngs], shot with [setup].
+ShotRun run(
+  String name,
+  List<ShotResult> shots,
+  Map<String, List<int>> pngs, {
+  ShotSetup setup = const ShotSetup(),
+}) {
   final dir = p.join(tempDir(), name);
   Directory(dir).createSync();
   for (final MapEntry(:key, :value) in pngs.entries) {
     File(p.join(dir, key)).writeAsBytesSync(value);
   }
-  final manifest = RunManifest(run: name, shots: shots)..write(dir);
-  return StoredRun(dir, manifest);
+  return ShotRun(
+    id: name,
+    dir: dir,
+    shots: [for (final shot in shots) inRun(shot, dir)],
+    setup: setup,
+  );
 }
 
-Shot ok(String id, {String? file, int? line, (double, double) size = (1, 1)}) =>
-    Shot(
-      id: id,
-      status: ShotStatus.ok,
-      png: '$id.png',
-      name: id,
-      file: file,
-      line: line,
-      size: size,
-    );
+ShotResult ok(
+  String id, {
+  String? file,
+  int? line,
+  LogicalSize size = const LogicalSize(1, 1),
+}) => ShotResult(
+  id: id,
+  status: ShotStatus.ok,
+  png: '$id.png',
+  name: id,
+  file: file,
+  line: line,
+  size: size,
+);
 
 void main() {
-  test("carries each run's shell and setup", () {
-    final dir = p.join(tempDir(), 'pressed');
-    Directory(dir).createSync();
+  test("carries each run's shell and setup, and the diff directory and "
+      'warnings it is given', () {
     const setup = ShotSetup(
       shell: ShotFile('lib/preview/shell.dart', sha256: '1f2e'),
       actions: [ShotAction.press(ShotTarget.text('OK'))],
       capture: ScreenCapture(viewport: LogicalSize(390, 844)),
     );
-    final pressed = StoredRun(
-      dir,
-      const RunManifest(run: 'pressed', shots: [], setup: setup)..write(dir),
+    final pressed = run('pressed', const [], const {}, setup: setup);
+    final dir = tempDir();
+    final diff = diffRuns(
+      run('plain', const [], const {}),
+      pressed,
+      dir: dir,
+      warnings: const ['w'],
     );
-    final diff = diffRuns(run('plain', const [], const {}), pressed);
     expect(diff.beforeSetup, const ShotSetup());
     expect(diff.afterSetup, setup);
+    expect(diff.dir, dir);
+    expect(diff.warnings, ['w']);
+    expect(diff.hasChanges, isFalse);
   });
 
   test('classifies every id; --images writes diff images', () {
@@ -66,15 +85,15 @@ void main() {
         ok('changed'),
         ok('resized'),
         ok('removed'),
-        const Shot(
+        const ShotResult(
           id: 'err',
           status: ShotStatus.error,
           name: 'err',
           error: 'old',
         ),
         ok('broke'),
-        const Shot(id: 'nopng', status: ShotStatus.ok, name: 'nopng'),
-        const Shot(
+        const ShotResult(id: 'nopng', status: ShotStatus.ok, name: 'nopng'),
+        const ShotResult(
           id: 'stuck',
           status: ShotStatus.error,
           name: 'stuck',
@@ -82,7 +101,7 @@ void main() {
           error: 'same',
           at: 'lib/x.dart:1:2',
         ),
-        const Shot(
+        const ShotResult(
           id: 'worse',
           status: ShotStatus.error,
           name: 'worse',
@@ -107,15 +126,15 @@ void main() {
         ok('same2', file: 'lib/b.dart', line: 2),
         ok('same3', file: 'lib/a.dart', line: 9),
         ok('changed'),
-        ok('resized', size: (1, 1.25)),
+        ok('resized', size: const LogicalSize(1, 1.25)),
         ok('added'),
-        const Shot(
+        const ShotResult(
           id: 'err',
           status: ShotStatus.ok,
           name: 'err',
           png: 'err.png',
         ),
-        const Shot(
+        const ShotResult(
           id: 'broke',
           status: ShotStatus.error,
           name: 'broke',
@@ -123,13 +142,13 @@ void main() {
           error: 'new',
           at: 'lib/x.dart:1:2',
         ),
-        const Shot(
+        const ShotResult(
           id: 'nopng',
           status: ShotStatus.ok,
           name: 'nopng',
           png: 'nopng.png',
         ),
-        const Shot(
+        const ShotResult(
           id: 'stuck',
           status: ShotStatus.error,
           name: 'stuck',
@@ -137,7 +156,7 @@ void main() {
           error: 'same',
           at: 'lib/x.dart:1:2',
         ),
-        const Shot(
+        const ShotResult(
           id: 'worse',
           status: ShotStatus.error,
           name: 'worse',
@@ -195,19 +214,28 @@ void main() {
     final changed = diff.entries.singleWhere((e) => e.shot.id == 'changed');
     expect(changed.diffRatio, 1);
     expect(changed.shot.name, 'changed');
-    expect(changed.beforePng, 'changed.png');
-    expect(changed.afterPng, 'changed.png');
+    expect(changed.beforePng, p.join(a.dir, 'changed.png'));
+    expect(changed.afterPng, p.join(b.dir, 'changed.png'));
     expect(changed.diffPng, isNull);
     // The before size only when it changed.
     expect(changed.beforeSize, isNull);
     final resized = diff.entries.singleWhere((e) => e.shot.id == 'resized');
-    expect((resized.shot.size, resized.beforeSize), ((1, 1.25), (1, 1)));
+    expect(
+      (resized.shot.size, resized.beforeSize),
+      (const LogicalSize(1, 1.25), const LogicalSize(1, 1)),
+    );
     final added = diff.entries.singleWhere((e) => e.shot.id == 'added');
-    expect([added.beforePng, added.afterPng], [null, 'added.png']);
+    expect(
+      [added.beforePng, added.afterPng],
+      [null, p.join(b.dir, 'added.png')],
+    );
     expect(added.diffRatio, isNull);
     final removed = diff.entries.singleWhere((e) => e.shot.id == 'removed');
-    expect([removed.beforePng, removed.afterPng], ['removed.png', null]);
-    expect(removed.shot.png, 'removed.png');
+    expect(
+      [removed.beforePng, removed.afterPng],
+      [p.join(a.dir, 'removed.png'), null],
+    );
+    expect(removed.shot.png, p.join(a.dir, 'removed.png'));
     final same = diff.entries.singleWhere((e) => e.shot.id == 'same');
     expect(same.diffRatio, 0);
 
@@ -222,9 +250,13 @@ void main() {
       },
       {'changed', 'resized'},
     );
-    expect(File(p.join(withImages, 'changed.png')).existsSync(), isTrue);
+    final changedImage = imaged.entries.firstWhere(
+      (e) => e.shot.id == 'changed',
+    );
+    expect(changedImage.diffPng, p.join(withImages, 'changed.png'));
+    expect(File(changedImage.diffPng!).existsSync(), isTrue);
     expect((diff.before, diff.after), (a.dir, b.dir));
-    expect(diff.exitCode, 1);
+    expect(diff.hasChanges, isTrue);
   });
 
   test('a PNG named in the manifest but missing on disk is no image', () {

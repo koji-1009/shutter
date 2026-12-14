@@ -13,19 +13,17 @@ import '../engine/widget_shot.dart';
 import '../project/project.dart';
 import '../run/run_store.dart';
 import '../run/setup.dart';
+import '../run/shot_run.dart';
 import '../run/timestamp_id.dart';
 import '../shutter_exception.dart';
 import 'diff_types.dart';
 
 /// Compares the runs [before] and [after] as [diff] does, in the project
-/// at or above the working directory of [context]. Returns the
-/// comparison; the directory the images went into, when [images] or
-/// [composite] asked for any; and why the title is missing from, or does
-/// not fit, some sheets. Throws a [ShutterException] when a run is not
-/// found, or a title is asked for and there is no Flutter SDK to draw it.
-/// `shutter diff` reports the comparison; [diff] returns it as a
-/// [ShotDiff].
-Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
+/// at or above the working directory of [context]. Throws a
+/// [ShutterException] when a run is not found, or a title is asked for
+/// and there is no Flutter SDK to draw it. `shutter diff` reports the
+/// comparison; [diff] returns it.
+Future<ShotDiff> compare(
   ShutterContext context,
   String before,
   String after, {
@@ -55,15 +53,15 @@ Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
     ),
     _ => (const <(int, int), img.Image>{}, const <String>[]),
   };
-  final diff = diffRuns(
+  return diffRuns(
     beforeRun,
     afterRun,
     dir: dir,
     images: images,
     composite: composite?.direction,
     titles: titles,
+    warnings: warnings,
   );
-  return (diff: diff, dir: dir, warnings: warnings);
 }
 
 /// Renders [text] once for every size of sheet the diff of [runs] will
@@ -78,8 +76,8 @@ Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
 Future<(Map<(int, int), img.Image>, List<String>)> _titles(
   ShutterContext context,
   Project project,
-  StoredRun before,
-  StoredRun after,
+  ShotRun before,
+  ShotRun after,
   String text, {
   required CompositeDirection direction,
   required String dir,
@@ -128,8 +126,8 @@ Future<(Map<(int, int), img.Image>, List<String>)> _titles(
         ),
       );
       final png = switch (shots) {
-        [final shot, ...] when shot.png != null => img.decodePng(
-          File(p.join(scratch, shot.png!)).readAsBytesSync(),
+        [ShotResult(png: final png?), ...] => img.decodePng(
+          File(png).readAsBytesSync(),
         ),
         _ => null,
       };

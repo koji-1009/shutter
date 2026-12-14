@@ -14,8 +14,8 @@ import '../run/interaction.dart';
 import '../run/locale_codes.dart';
 import '../run/logical_size.dart';
 import '../run/manifest.dart';
-import '../run/run_store.dart';
 import '../run/setup.dart';
+import '../run/shot_run.dart';
 import '../run/timestamp_id.dart';
 import '../scan/candidate.dart';
 import '../scan/scanner.dart';
@@ -30,9 +30,8 @@ const defaultSettle = Duration(milliseconds: 300);
 /// above the working directory of [context], which relative paths are
 /// relative to. Returns the new run, its manifest written. Throws a
 /// [ShutterException], leaving the project as it was, when the run cannot
-/// be shot. `shutter shot` reports the run; [shot] returns it as a
-/// [ShotRun].
-Future<StoredRun> shoot(
+/// be shot. `shutter shot` reports the run; [shot] returns it.
+Future<ShotRun> shoot(
   ShutterContext context,
   ShotSubject subject, {
   ShotSetup setup = const ShotSetup(),
@@ -86,12 +85,14 @@ Future<StoredRun> shoot(
       onProgress: onProgress,
     ),
   );
-  final manifest = RunManifest(
-    run: p.basename(runDir),
-    shots: [...shots]..sort(Shot.bySource),
+  final run = ShotRun(
+    id: p.basename(runDir),
+    dir: runDir,
+    shots: [...shots]..sort(bySource),
     setup: recorded,
-  )..write(runDir);
-  return StoredRun(runDir, manifest);
+  );
+  writeRun(run);
+  return run;
 }
 
 /// [subject], [setup], and [settle] checked on their own, before

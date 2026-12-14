@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:shutter/src/context.dart';
 import 'package:shutter/src/engine/flutter_test_engine.dart';
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -32,7 +33,7 @@ Widget broken() => const DoesNotExist();
       'lib/preview/broken_preview.dart',
     ]);
     expect(result.exitCode, 2);
-    final shots = RunManifest.read(lastRun(root)).shots;
+    final shots = readRun(lastRun(root)).shots;
     expect(shots, hasLength(5));
     for (final shot in shots) {
       expect(shot.status, ShotStatus.error);
@@ -61,7 +62,7 @@ Widget broken() => const DoesNotExist();
         ),
       );
       expect(result.exitCode, 2);
-      final shot = RunManifest.read(lastRun(root)).shots.single;
+      final shot = readRun(lastRun(root)).shots.single;
       expect(shot.status, ShotStatus.error);
       expect(
         shot.error,
@@ -90,7 +91,7 @@ Widget crash() => exit(3);
 ''',
     });
     await shutter(root, ['shot', 'lib/preview/crash_preview.dart']);
-    final crash = RunManifest.read(lastRun(root)).shots.single;
+    final crash = readRun(lastRun(root)).shots.single;
     expect(crash.status, ShotStatus.error);
     expect(crash.error, startsWith('no result'));
   });
@@ -106,7 +107,7 @@ Widget shell(Widget child) => const SizedBox();
     });
     await shutter(root, ['shot', 'lib/preview/settings_page_preview.dart']);
     expect(
-      RunManifest.read(lastRun(root)).shots.single.error,
+      readRun(lastRun(root)).shots.single.error,
       startsWith('nothing was painted'),
     );
   });

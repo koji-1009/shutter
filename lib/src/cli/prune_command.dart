@@ -41,11 +41,9 @@ class PruneCommand(final ShutterContext context) extends Command<int> {
       throw ShutterException.usage('Give --keep <n>, the runs to keep.');
     }
     final keep = parseCount(args, 'keep');
-    final result = prune(context.workingDirectory, keep: keep);
     reportPrune(
-      removed: result.removed,
-      kept: result.kept,
-      sink: ShutterIO.stdoutSink,
+      prune(context.workingDirectory, keep: keep),
+      ShutterIO.stdoutSink,
     );
     return 0;
   }

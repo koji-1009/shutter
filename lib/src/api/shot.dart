@@ -1,9 +1,8 @@
 import '../context.dart';
 import '../engine/progress.dart';
-import '../run/manifest.dart';
 import '../run/setup.dart';
+import '../run/shot_run.dart';
 import '../shutter_exception.dart';
-import 'results.dart';
 import 'shoot.dart';
 import 'shot_types.dart';
 
@@ -33,4 +32,4 @@ Future<ShotRun> shot(
   setup: setup,
   settle: settle,
   onProgress: onProgress,
-).then(shotRun);
+);

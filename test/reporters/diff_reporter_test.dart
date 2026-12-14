@@ -3,69 +3,90 @@ import 'package:shutter/src/diff/run_diff.dart';
 import 'package:shutter/src/reporters/diff_reporter.dart';
 import 'package:shutter/src/run/interaction.dart';
 import 'package:shutter/src/run/logical_size.dart';
-import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/setup.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 import '../helpers.dart';
 
-RunDiff sample() => const RunDiff(
-  before: '/runs/r1',
-  after: '/runs/r2',
-  entries: [
-    DiffEntry(
-      status: DiffStatus.changed,
-      shot: Shot(
-        id: 'e.0',
-        status: ShotStatus.error,
-        name: 'Overflow',
-        file: 'lib/preview/e.dart',
-        line: 4,
-        size: (200, 48),
-        error: 'A RenderFlex overflowed.',
-        at: 'lib/ui/e.dart:1:2',
+/// A diff of `/runs/r1` and `/runs/r2`, its images in [dir] when given.
+ShotDiff sample({String? dir}) {
+  String? image(String name) => dir == null ? null : p.join(dir, name);
+  return ShotDiff(
+    before: '/runs/r1',
+    after: '/runs/r2',
+    beforeSetup: const ShotSetup(),
+    afterSetup: const ShotSetup(),
+    dir: dir,
+    entries: [
+      const ShotDiffEntry(
+        status: DiffStatus.changed,
+        shot: ShotResult(
+          id: 'e.0',
+          status: ShotStatus.error,
+          name: 'Overflow',
+          file: 'lib/preview/e.dart',
+          line: 4,
+          size: LogicalSize(200, 48),
+          error: 'A RenderFlex overflowed.',
+          at: 'lib/ui/e.dart:1:2',
+        ),
       ),
-    ),
-    DiffEntry(
-      status: DiffStatus.changed,
-      shot: Shot(
-        id: 'c.0',
-        status: ShotStatus.ok,
-        name: 'Button',
-        file: 'lib/preview/c.dart',
-        line: 8,
-        size: (200, 56),
-        brightness: 'dark',
-        textScaleFactor: 1.5,
+      ShotDiffEntry(
+        status: DiffStatus.changed,
+        shot: const ShotResult(
+          id: 'c.0',
+          status: ShotStatus.ok,
+          name: 'Button',
+          file: 'lib/preview/c.dart',
+          line: 8,
+          size: LogicalSize(200, 56),
+          brightness: 'dark',
+          textScaleFactor: 1.5,
+        ),
+        diffRatio: 0.043217,
+        beforeSize: const LogicalSize(200, 48),
+        beforePng: '/runs/r1/c.0.png',
+        afterPng: '/runs/r2/c.0.png',
+        diffPng: image('c.0.png'),
+        compositePng: image('c.0-composite.png'),
       ),
-      diffRatio: 0.043217,
-      beforeSize: (200, 48),
-      beforePng: 'c.0.png',
-      afterPng: 'c.0.png',
-      diffPng: 'c.0.png',
-      compositePng: 'c.0-composite.png',
+      ShotDiffEntry(
+        status: DiffStatus.added,
+        shot: const ShotResult(id: 'a.0', status: ShotStatus.ok, name: 'New'),
+        afterPng: '/runs/r2/a.0.png',
+        compositePng: image('a.0-composite.png'),
+      ),
+      const ShotDiffEntry(
+        status: DiffStatus.unchanged,
+        shot: ShotResult(id: 'u.0', status: ShotStatus.ok, name: 'Same'),
+        diffRatio: 0,
+        beforePng: '/runs/r1/u.0.png',
+        afterPng: '/runs/r2/u.0.png',
+      ),
+    ],
+  );
+}
+
+/// The report of a diff of `a` and `b` shot with [before] and [after].
+Future<String> setups(ShotSetup before, ShotSetup after) => collect(
+  (sink) => reportDiff(
+    ShotDiff(
+      before: 'a',
+      after: 'b',
+      beforeSetup: before,
+      afterSetup: after,
+      entries: const [],
     ),
-    DiffEntry(
-      status: DiffStatus.added,
-      shot: Shot(id: 'a.0', status: ShotStatus.ok, name: 'New'),
-      afterPng: 'a.0.png',
-      compositePng: 'a.0-composite.png',
-    ),
-    DiffEntry(
-      status: DiffStatus.unchanged,
-      shot: Shot(id: 'u.0', status: ShotStatus.ok, name: 'Same'),
-      diffRatio: 0,
-      beforePng: 'u.0.png',
-      afterPng: 'u.0.png',
-    ),
-  ],
+    sink,
+  ),
 );
 
 void main() {
   test('YAML with absolute paths; the diff dir with --images', () async {
     final dir = tempDir();
-    final text = await collect((sink) => reportDiff(sample(), dir, sink));
+    final text = await collect((sink) => reportDiff(sample(dir: dir), sink));
     expect(text, '''
 # shutter ai-report v1
 diff: $dir
@@ -113,7 +134,7 @@ entries:
   });
 
   test('without --images: no diff dir, no diff paths', () async {
-    final text = await collect((sink) => reportDiff(sample(), null, sink));
+    final text = await collect((sink) => reportDiff(sample(), sink));
     final yaml = loadYaml(text) as YamlMap;
     expect(yaml.containsKey('diff'), isFalse);
     expect(
@@ -124,19 +145,7 @@ entries:
 
   test('the shells of both runs, only when they differ', () async {
     Future<YamlMap> report(ShotFile? before, ShotFile? after) async => loadYaml(
-      await collect(
-        (sink) => reportDiff(
-          RunDiff(
-            before: 'a',
-            after: 'b',
-            entries: const [],
-            beforeSetup: ShotSetup(shell: before),
-            afterSetup: ShotSetup(shell: after),
-          ),
-          null,
-          sink,
-        ),
-      ),
+      await setups(ShotSetup(shell: before), ShotSetup(shell: after)),
     ) as YamlMap;
     const project = ShotFile('lib/preview/shell.dart', sha256: '1f2e');
     const cached = ShotFile('.dart_tool/shutter/shell.dart', sha256: '9a0b');
@@ -157,21 +166,7 @@ entries:
     'tint, and network images of both runs, each only when they differ',
     () async {
       Future<YamlMap> report(ShotSetup before, ShotSetup after) async =>
-          loadYaml(
-            await collect(
-              (sink) => reportDiff(
-                RunDiff(
-                  before: 'a',
-                  after: 'b',
-                  entries: const [],
-                  beforeSetup: before,
-                  afterSetup: after,
-                ),
-                null,
-                sink,
-              ),
-            ),
-          ) as YamlMap;
+          loadYaml(await setups(before, after)) as YamlMap;
       const plain = ShotSetup();
       const pressed = ShotSetup(actions: [ShotAction.press(.text('OK'))]);
       const screen = ShotSetup(
@@ -268,18 +263,7 @@ entries:
       expect(locale['locale'], {'before': 'default', 'after': 'ja-JP'});
       expect(locale.containsKey('brightness'), isFalse);
       // Norwegian's `no` is quoted: a YAML 1.1 reader takes `no` for false.
-      final norwegian = await collect(
-        (sink) => reportDiff(
-          const RunDiff(
-            before: 'a',
-            after: 'b',
-            entries: [],
-            afterSetup: ShotSetup(locale: 'no'),
-          ),
-          null,
-          sink,
-        ),
-      );
+      final norwegian = await setups(plain, const ShotSetup(locale: 'no'));
       expect(
         norwegian,
         contains('locale:\n  before: default\n  after: "no"\n'),
@@ -288,18 +272,20 @@ entries:
   );
 
   test('a change of one pixel in many keeps a nonzero ratio', () async {
-    const one = RunDiff(
+    const one = ShotDiff(
       before: 'a',
       after: 'b',
+      beforeSetup: ShotSetup(),
+      afterSetup: ShotSetup(),
       entries: [
-        DiffEntry(
+        ShotDiffEntry(
           status: DiffStatus.changed,
-          shot: Shot(id: 'x.0', status: ShotStatus.ok, name: 'x'),
+          shot: ShotResult(id: 'x.0', status: ShotStatus.ok, name: 'x'),
           diffRatio: 1 / 480000,
         ),
       ],
     );
-    final text = await collect((sink) => reportDiff(one, null, sink));
+    final text = await collect((sink) => reportDiff(one, sink));
     final entry = ((loadYaml(text) as YamlMap)['entries'] as YamlList).single;
     expect((entry as YamlMap)['diff_ratio'], closeTo(1 / 480000, 1e-9));
   });

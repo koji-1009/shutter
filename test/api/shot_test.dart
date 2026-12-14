@@ -2,11 +2,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:shutter/shutter.dart';
-import 'package:shutter/src/api/results.dart' show shotRun;
 import 'package:shutter/src/api/shoot.dart';
 import 'package:shutter/src/run/interaction.dart' show parseAction;
 import 'package:shutter/src/run/manifest.dart';
-import 'package:shutter/src/run/run_store.dart';
 import 'package:test/test.dart';
 
 import '../cli/fakes.dart';
@@ -24,7 +22,7 @@ void main() {
         files: {'test/images/a.png': 'a', 'lib/ui/b.dart': ''},
       );
       final engine = FakeEngine(const [
-        Shot(
+        ShotResult(
           id: 'b.0',
           status: ShotStatus.error,
           name: 'b',
@@ -33,19 +31,19 @@ void main() {
           error: 'boom',
           at: 'lib/ui/b.dart:9:3',
         ),
-        Shot(
+        ShotResult(
           id: 'a.0',
           status: ShotStatus.ok,
           name: 'a',
           file: 'lib/a.dart',
           line: 2,
-          size: (390, 844.5),
+          size: LogicalSize(390, 844.5),
           brightness: 'dark',
           textScaleFactor: 2,
           png: 'a.0.png',
         ),
       ]);
-      final stored = await shoot(
+      final run = await shoot(
         fakeContext(root, engine: engine),
         const WidgetExpression(
           'B()',
@@ -72,8 +70,8 @@ void main() {
         ),
         settle: const Duration(milliseconds: 700),
       );
-      final run = shotRun(stored);
       final dir = p.join(root, '.dart_tool', 'shutter', 'runs', run.id);
+      final asked = engine.requests.single.setup;
       expect(
         run,
         ShotRun(
@@ -101,6 +99,7 @@ void main() {
               at: 'lib/ui/b.dart:9:3',
             ),
           ],
+          setup: asked,
         ),
       );
       expect(run.hasErrors, isTrue);
@@ -118,7 +117,6 @@ void main() {
         ((200.0, 56.5), false),
       );
       expect(request.settleMs, 700);
-      final asked = request.setup;
       expect(asked.actions.map((a) => a.label), [
         'tap text:Open',
         'enter label:Email=a@example.com',
@@ -139,8 +137,9 @@ void main() {
       expect((asked.brightness, asked.textScale), (ShotBrightness.dark, 1.3));
       // Each code in its usual case, joined as a language tag.
       expect(asked.locale, 'zh-Hant-TW');
-      // The manifest records what the engine was asked.
-      expect(RunManifest.read(dir).setup, asked);
+      // The manifest records the run as returned: what the engine was
+      // asked, and the shots with their PNGs.
+      expect(readRun(dir), run);
     },
   );
 
@@ -148,13 +147,13 @@ void main() {
       'it', () async {
     final root = createProject();
     final engine = FakeEngine(const []);
-    final stored = await shoot(
+    final run = await shoot(
       fakeContext(root, engine: engine),
       const WidgetExpression('B()'),
       setup: const ShotSetup(locale: 'iw-BU'),
     );
     expect(engine.requests.single.setup.locale, 'he-MM');
-    expect(stored.manifest.setup.locale, 'he-MM');
+    expect(run.setup.locale, 'he-MM');
   });
 
   test('paths are relative to the project directory given', () async {
@@ -182,17 +181,15 @@ void main() {
     );
     final engine = FakeEngine(const []);
     final events = <ShotProgress>[];
-    final run = shotRun(
-      await shoot(
-        fakeContext(root, engine: engine),
-        const PreviewFiles(['lib/preview/a.dart']),
-        setup: const ShotSetup(
-          capture: ScreenCapture(),
-          keyboard: Keyboard(300),
-          semantics: true,
-        ),
-        onProgress: events.add,
+    final run = await shoot(
+      fakeContext(root, engine: engine),
+      const PreviewFiles(['lib/preview/a.dart']),
+      setup: const ShotSetup(
+        capture: ScreenCapture(),
+        keyboard: Keyboard(300),
+        semantics: true,
       ),
+      onProgress: events.add,
     );
     expect(run.shots, isEmpty);
     expect(run.hasErrors, isFalse);
@@ -235,7 +232,7 @@ void main() {
   test('arguments that do not fit together throw before the project is '
       'touched', () async {
     final root = createProject();
-    Future<StoredRun> run({
+    Future<ShotRun> run({
       ShotSubject subject = const WidgetExpression('A()'),
       Duration settle = Duration.zero,
       List<ShotAction> actions = const [],

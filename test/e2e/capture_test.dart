@@ -6,8 +6,10 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
+import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/setup.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -58,7 +60,7 @@ Widget box() => const ColoredBox(color: Color(0xFF0000FF));
         '200x100',
       ]);
       final boxImage = img.decodePng(
-        File(p.join(boxRun, boxShots['Box']!.png!)).readAsBytesSync(),
+        File(boxShots['Box']!.png!).readAsBytesSync(),
       )!;
       expect((boxImage.width, boxImage.height), (400, 200));
       bool blue(int x, int y) {
@@ -74,7 +76,7 @@ Widget box() => const ColoredBox(color: Color(0xFF0000FF));
 
   test('--capture screen holds a menu that opens below the preview', () async {
     final root = await shared();
-    Future<(String, Map<String, Shot>)> shoot(List<String> args) =>
+    Future<(String, Map<String, ShotResult>)> shoot(List<String> args) =>
         shootIn(root, args);
     writeFiles(root, {'lib/preview/menu_state_preview.dart': menuPreview});
     // The menu's second item lies below the 60-high preview, in the
@@ -82,7 +84,7 @@ Widget box() => const ColoredBox(color: Color(0xFF0000FF));
     const menu = 'lib/preview/menu_state_preview.dart';
     final screen = ['--capture', 'screen', '--viewport', '200x240'];
     final (closed, closedShots) = await shoot([menu, ...screen]);
-    expect(closedShots['State / menu']!.size, (200.0, 240.0));
+    expect(closedShots['State / menu']!.size, const LogicalSize(200, 240));
     final (open, openShots) = await shoot([
       menu,
       ...screen,
@@ -91,12 +93,10 @@ Widget box() => const ColoredBox(color: Color(0xFF0000FF));
     ]);
     final opened = openShots['State / menu']!;
     expect(opened.status, ShotStatus.ok, reason: opened.error);
-    final image = img.decodePng(
-      File(p.join(open, opened.png!)).readAsBytesSync(),
-    )!;
+    final image = img.decodePng(File(opened.png!).readAsBytesSync())!;
     expect((image.width, image.height), (400, 480));
     final closedImage = img.decodePng(
-      File(p.join(closed, closedShots['State / menu']!.png!)).readAsBytesSync(),
+      File(closedShots['State / menu']!.png!).readAsBytesSync(),
     )!;
     var differing = 0;
     for (var y = 120; y < 480; y++) {
@@ -155,13 +155,15 @@ Widget own() => Builder(
       '--viewport',
       '200x300',
     ]);
-    expect(RunManifest.read(typing.$1).setup.keyboard, const Keyboard(100));
-    (int, int, int) color((String, Map<String, Shot>) run, String name, int y) {
+    expect(readRun(typing.$1).setup.keyboard, const Keyboard(100));
+    (int, int, int) color(
+      (String, Map<String, ShotResult>) run,
+      String name,
+      int y,
+    ) {
       final shot = run.$2[name]!;
       expect(shot.status, ShotStatus.ok, reason: shot.error);
-      final image = img.decodePng(
-        File(p.join(run.$1, shot.png!)).readAsBytesSync(),
-      )!;
+      final image = img.decodePng(File(shot.png!).readAsBytesSync())!;
       expect((image.width, image.height), (400, 600), reason: name);
       final pixel = image.getPixel(200, y);
       return (pixel.r.toInt(), pixel.g.toInt(), pixel.b.toInt());
@@ -198,7 +200,7 @@ Widget own() => Builder(
       '--viewport',
       '200x300',
     ]);
-    expect(RunManifest.read(tinted.$1).setup.keyboard?.tint, 0xFF0000FF);
+    expect(readRun(tinted.$1).setup.keyboard?.tint, 0xFF0000FF);
     for (final run in [tinted, tintedScreen]) {
       for (final name in [
         'Keyboard / scaffold',
@@ -228,13 +230,11 @@ Widget own() => Builder(
     ]);
     final avatar = shots['Avatar / network image']!;
     expect(avatar.status, ShotStatus.ok, reason: avatar.error);
-    final image = img.decodePng(
-      File(p.join(run, avatar.png!)).readAsBytesSync(),
-    )!;
+    final image = img.decodePng(File(avatar.png!).readAsBytesSync())!;
     // The image keeps its own 1x1 size, at the centre of the preview.
     final pixel = image.getPixel(image.width ~/ 2, image.height ~/ 2);
     expect((pixel.r, pixel.g, pixel.b, pixel.a), (0, 0, 255, 255));
-    expect(RunManifest.read(run).setup.networkImages, {
+    expect(readRun(run).setup.networkImages, {
       'https://example.com/avatar.png': ShotFile(
         'test/images/avatar.png',
         sha256: sha256.convert(blue).toString(),
@@ -257,9 +257,9 @@ Widget own() => Builder(
       ms,
     ])).$1;
     final at300 = await settled('300');
-    final pushed = RunManifest.read(at300).shots.single;
+    final pushed = readRun(at300).shots.single;
     expect(pushed.status, ShotStatus.ok, reason: pushed.error);
-    expect(pushed.size, (200.0, 100.0));
+    expect(pushed.size, const LogicalSize(200, 100));
     final (at700, at800) = (await settled('700'), await settled('800'));
     expect((await shutter(root, ['diff', at300, at700])).exitCode, 1);
     expect((await shutter(root, ['diff', at700, at800])).exitCode, 0);

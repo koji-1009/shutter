@@ -188,7 +188,7 @@ class ShotCommand(final ShutterContext context, {final bool semantics = false})
       semantics: semantics,
     );
     final run = await shoot(context, subject, setup: setup, settle: settle);
-    reportShots(run.manifest, run.dir, ShutterIO.stdoutSink);
-    return run.manifest.exitCode;
+    reportShots(run, ShutterIO.stdoutSink);
+    return run.hasErrors ? 2 : 0;
   }
 }

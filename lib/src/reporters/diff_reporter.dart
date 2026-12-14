@@ -1,22 +1,19 @@
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-
 import '../diff/run_diff.dart';
 import 'format.dart';
 import 'yaml_scalar.dart';
 
 /// Writes the outcome of `shutter diff`: YAML starting with
 /// `# shutter ai-report v1`, in the order to look at the entries, with
-/// absolute paths. [dir] holds the images `--images` and `--composite`
-/// wrote, else null.
-void reportDiff(RunDiff diff, String? dir, IOSink sink) {
+/// absolute paths.
+void reportDiff(ShotDiff diff, IOSink sink) {
   final summary = [
-    for (final MapEntry(:key, :value) in diff.summary.entries)
-      '${key.name}: $value',
+    for (final status in DiffStatus.values)
+      '${status.name}: ${diff.entries.where((e) => e.status == status).length}',
   ].join(', ');
   final body = StringBuffer()..writeln('# shutter ai-report v1');
-  if (dir != null) body.writeln('diff: ${yamlScalar(dir)}');
+  if (diff.dir case final dir?) body.writeln('diff: ${yamlScalar(dir)}');
   body
     ..writeln('before: ${yamlScalar(diff.before)}')
     ..writeln('after: ${yamlScalar(diff.after)}');
@@ -49,15 +46,13 @@ void reportDiff(RunDiff diff, String? dir, IOSink sink) {
       );
     }
     writeError(body, entry.shot);
-    for (final (key, base, name) in [
-      ('before', diff.before, entry.beforePng),
-      ('after', diff.after, entry.afterPng),
-      ('diff', dir, entry.diffPng),
-      ('composite', dir, entry.compositePng),
+    for (final (key, path) in [
+      ('before', entry.beforePng),
+      ('after', entry.afterPng),
+      ('diff', entry.diffPng),
+      ('composite', entry.compositePng),
     ]) {
-      if (base != null && name != null) {
-        body.writeln('    $key: ${yamlScalar(p.join(base, name))}');
-      }
+      if (path != null) body.writeln('    $key: ${yamlScalar(path)}');
     }
   }
   sink.write(body);

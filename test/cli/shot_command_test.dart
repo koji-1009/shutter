@@ -8,6 +8,7 @@ import 'package:shutter/src/run/interaction.dart';
 import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/setup.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -18,14 +19,14 @@ void main() {
   test('writes the run manifest in source order; exit 0 when all ok', () async {
     final root = createProject();
     final engine = FakeEngine(const [
-      Shot(
+      ShotResult(
         id: 'b.0',
         status: ShotStatus.ok,
         name: 'b',
         file: 'lib/b.dart',
         png: 'b.0.png',
       ),
-      Shot(
+      ShotResult(
         id: 'a.0',
         status: ShotStatus.ok,
         name: 'a',
@@ -48,9 +49,9 @@ void main() {
       'runs',
       '20260918T101530Z',
     );
-    final manifest = RunManifest.read(runDir);
-    expect(manifest.run, '20260918T101530Z');
-    expect(manifest.shots.map((s) => s.id), ['a.0', 'b.0']);
+    final run = readRun(runDir);
+    expect(run.id, '20260918T101530Z');
+    expect(run.shots.map((s) => s.id), ['a.0', 'b.0']);
     expect(engine.requests.single.settleMs, 120);
     expect(
       File(p.join(root, '.gitignore')).existsSync(),
@@ -63,7 +64,7 @@ void main() {
   test('exit 2 when a shot errored; --settle defaults to 300', () async {
     final root = createProject();
     final engine = FakeEngine(const [
-      Shot(id: 'a.0', status: ShotStatus.error, name: 'a', error: 'boom'),
+      ShotResult(id: 'a.0', status: ShotStatus.error, name: 'a', error: 'boom'),
     ]);
     final result = await runCli([
       'shot',
@@ -227,7 +228,7 @@ void main() {
       ], fakeContext(root, engine: engine));
       expect(result.exitCode, 0, reason: result.stderr);
       final run = (loadYaml(result.stdout) as YamlMap)['run'] as String;
-      final shell = RunManifest.read(run).setup.shell;
+      final shell = readRun(run).setup.shell;
       expect(engine.requests.single.setup.shell, shell);
       return shell;
     }
@@ -343,7 +344,7 @@ void main() {
     expect(report['safe_area'], [59, 34.5]);
     expect((report['brightness'], report['text_scale']), ('dark', 1.3));
     expect(report['locale'], 'ja-JP');
-    expect(RunManifest.read(report['run'] as String).setup, asked);
+    expect(readRun(report['run'] as String).setup, asked);
 
     for (final (flag, action) in const [
       ('--hover', ShotAction.hover(ShotTarget.type('TextField'))),
@@ -391,10 +392,7 @@ void main() {
       'https://example.com/a.png': {'path': 'test/images/a.png', 'sha256': a},
       'http://example.com/b?w=2': {'path': 'test/images/b.png', 'sha256': b},
     });
-    expect(
-      RunManifest.read(report['run'] as String).setup.networkImages,
-      served,
-    );
+    expect(readRun(report['run'] as String).setup.networkImages, served);
   });
 
   test('semantics: the shot options, the semantics tree asked of the engine, '
@@ -420,7 +418,7 @@ void main() {
     expect(request.setup.keyboard, const Keyboard(336));
     final report = loadYaml(result.stdout) as YamlMap;
     expect(report['image'], 'semantics');
-    expect(RunManifest.read(report['run'] as String).setup.semantics, isTrue);
+    expect(readRun(report['run'] as String).setup.semantics, isTrue);
 
     final shot = FakeEngine(const []);
     final painted = await runCli([

@@ -1,6 +1,6 @@
 import '../project/project.dart';
-import '../run/manifest.dart';
 import '../run/setup.dart';
+import '../run/shot_run.dart';
 import '../scan/candidate.dart';
 import 'progress.dart';
 import 'widget_shot.dart';
@@ -33,7 +33,7 @@ class const CaptureRequest({
 /// engine produced a run.
 abstract interface class Engine {
   /// Renders every candidate and the widget in [request] and returns
-  /// one [Shot] per resolved preview (plus one error shot per candidate,
-  /// or for the widget, that could not be compiled).
-  Future<List<Shot>> capture(CaptureRequest request);
+  /// one [ShotResult] per resolved preview (plus one error shot per
+  /// candidate, or for the widget, that could not be compiled).
+  Future<List<ShotResult>> capture(CaptureRequest request);
 }

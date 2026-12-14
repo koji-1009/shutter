@@ -70,7 +70,7 @@ class DiffCommand(final ShutterContext context) extends Command<int> {
     if (!composite && (title != null || args.wasParsed('direction'))) {
       throw ShutterException.usage('--direction and --title need --composite.');
     }
-    final (:diff, :dir, :warnings) = await compare(
+    final diff = await compare(
       context,
       a,
       b,
@@ -84,8 +84,8 @@ class DiffCommand(final ShutterContext context) extends Command<int> {
             )
           : null,
     );
-    warnings.forEach(ShutterIO.stderrSink.writeln);
-    reportDiff(diff, dir, ShutterIO.stdoutSink);
-    return diff.exitCode;
+    diff.warnings.forEach(ShutterIO.stderrSink.writeln);
+    reportDiff(diff, ShutterIO.stdoutSink);
+    return diff.hasChanges ? 1 : 0;
   }
 }

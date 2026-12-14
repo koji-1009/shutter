@@ -1,89 +1,87 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:shutter/src/run/interaction.dart';
 import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/setup.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
 
 void main() {
-  const full = Shot(
-    id: 'a.0',
-    status: ShotStatus.error,
-    name: 'A',
-    file: 'lib/a.dart',
-    line: 3,
-    size: (200, 56.5),
-    brightness: 'dark',
-    textScaleFactor: 1.5,
-    png: 'a.0.png',
-    error: 'boom',
-    at: 'lib/b.dart:1:2',
-  );
+  late String dir;
 
-  test('Shot JSON round trip, integral sizes as ints', () {
-    final json = full.toJson();
-    // `200 == 200.0` in Dart, so compare the encoded text.
-    expect(jsonEncode(json['size']), '[200,56.5]');
-    expect(jsonEncode(Shot.fromJson(json).toJson()), jsonEncode(json));
-    const bare = Shot(id: 'b.0', status: ShotStatus.ok, name: 'b');
-    expect(bare.toJson(), {'id': 'b.0', 'status': 'ok', 'name': 'b'});
-    final back = Shot.fromJson(bare.toJson());
-    expect(back.size, isNull);
-    expect(back.location, isNull);
-  });
+  setUp(() => dir = tempDir());
 
-  test('withError points at the preview and keeps everything else', () {
-    final e = full.withError('font missing');
-    expect(e.toJson(), {
-      ...full.toJson(),
-      'error': 'font missing',
-      'at': 'lib/a.dart:3',
-    });
-  });
+  /// `manifest.json` in [dir], as written.
+  Map<String, Object?> written() =>
+      jsonDecode(File(p.join(dir, manifestFileName)).readAsStringSync())
+          as Map<String, Object?>;
 
-  test('RunManifest write / read round trip, error count, exit code', () {
-    final dir = tempDir();
-    const manifest = RunManifest(
-      run: '20260918T101530Z',
-      shots: [
-        full,
-        Shot(id: 'b.0', status: ShotStatus.ok, name: 'b'),
-      ],
+  /// Writes a run of [shots] shot with [setup] into [dir] and reads it
+  /// back.
+  ShotRun roundTrip({
+    List<ShotResult> shots = const [],
+    ShotSetup setup = const ShotSetup(),
+  }) {
+    final run = ShotRun(id: 'r', dir: dir, shots: shots, setup: setup);
+    writeRun(run);
+    final back = readRun(dir);
+    expect(back, run);
+    return back;
+  }
+
+  test('shots round-trip, their PNGs file names in the manifest and '
+      'integral sizes as ints', () {
+    final full = ShotResult(
+      id: 'a.0',
+      status: ShotStatus.error,
+      name: 'A',
+      file: 'lib/a.dart',
+      line: 3,
+      size: const LogicalSize(200, 56.5),
+      brightness: 'dark',
+      textScaleFactor: 1.5,
+      png: p.join(dir, 'a.0.png'),
+      error: 'boom',
+      at: 'lib/b.dart:1:2',
     );
-    manifest.write(dir);
-    final back = RunManifest.read(dir);
-    expect(jsonEncode(back.toJson()), jsonEncode(manifest.toJson()));
-    expect(back.toJson().keys, ['run', 'shots']);
-    expect(back.exitCode, 2);
-    expect(const RunManifest(run: 'r', shots: []).exitCode, 0);
+    const bare = ShotResult(id: 'b.0', status: ShotStatus.ok, name: 'b');
+    final back = roundTrip(shots: [full, bare]);
+    final [fullJson, bareJson] = written()['shots']! as List<Object?>;
+    // `200 == 200.0` in Dart, so compare the encoded text.
+    expect(
+      jsonEncode(fullJson),
+      '{"id":"a.0","status":"error","file":"lib/a.dart","line":3,'
+      '"name":"A","size":[200,56.5],"brightness":"dark",'
+      '"text_scale_factor":1.5,"png":"a.0.png","error":"boom",'
+      '"at":"lib/b.dart:1:2"}',
+    );
+    expect(bareJson, {'id': 'b.0', 'status': 'ok', 'name': 'b'});
+    expect(back.shots.first.location, 'lib/a.dart:3');
+    expect(back.shots.last.location, isNull);
+    expect(back.hasErrors, isTrue);
+    expect(written().keys, ['run', 'shots']);
   });
 
   test('the shell file round-trips; the default shell writes none', () {
-    final dir = tempDir();
-    const RunManifest(
-      run: 'r',
-      shots: [],
-      setup: ShotSetup(
+    final back = roundTrip(
+      setup: const ShotSetup(
         shell: ShotFile('.dart_tool/shutter/shell.dart', sha256: 'ab12'),
       ),
-    ).write(dir);
-    final back = RunManifest.read(dir);
+    );
     expect(
       back.setup.shell,
       const ShotFile('.dart_tool/shutter/shell.dart', sha256: 'ab12'),
     );
-    expect(back.toJson().keys, ['run', 'shell', 'shots']);
-    expect(
-      RunManifest.fromJson(const {'run': 'r', 'shots': []}).setup.shell,
-      isNull,
-    );
+    expect(written().keys, ['run', 'shell', 'shots']);
+    expect(roundTrip().setup.shell, isNull);
   });
 
-  test('the actions and the capture round-trip; a plain run writes none', () {
-    final dir = tempDir();
+  test('every setting round-trips; a plain run writes none', () {
     const setup = ShotSetup(
       actions: [
         ShotAction.tap(.text('Open')),
@@ -103,15 +101,14 @@ void main() {
       textScale: 1.3,
       locale: 'ja-JP',
     );
-    const RunManifest(run: 'r', shots: [], setup: setup).write(dir);
-    final back = RunManifest.read(dir);
-    expect(back.setup, setup);
-    expect(back.toJson()['actions'], [
+    roundTrip(setup: setup);
+    final json = written();
+    expect(json['actions'], [
       'tap text:Open',
       'enter key:name=Koji',
       'press key:save',
     ]);
-    expect(back.toJson().keys, [
+    expect(json.keys, [
       'run',
       'image',
       'platform',
@@ -128,24 +125,24 @@ void main() {
       'network_images',
       'shots',
     ]);
-    expect(back.toJson()['keyboard_tint'], '#809E9E9E');
-    expect(jsonEncode(back.toJson()['viewport']), '[390,844.5]');
-    expect(jsonEncode(back.toJson()['keyboard']), '336');
-    expect(back.toJson()['image'], 'semantics');
-    expect(back.toJson()['platform'], 'ios');
-    expect(back.toJson()['pixel_ratio'], 2.625);
-    expect(jsonEncode(back.toJson()['safe_area']), '[59,34.5]');
-    expect(back.toJson()['brightness'], 'dark');
-    expect(back.toJson()['text_scale'], 1.3);
-    final plain = RunManifest.fromJson(const {'run': 'r', 'shots': []});
-    expect(plain.toJson().keys, ['run', 'shots']);
-    expect(plain.setup, const ShotSetup());
+    expect(json['keyboard_tint'], '#809E9E9E');
+    expect(jsonEncode(json['viewport']), '[390,844.5]');
+    expect(jsonEncode(json['keyboard']), '336');
+    expect(json['image'], 'semantics');
+    expect(json['capture'], 'screen');
+    expect(json['platform'], 'ios');
+    expect(json['pixel_ratio'], 2.625);
+    expect(jsonEncode(json['safe_area']), '[59,34.5]');
+    expect(json['brightness'], 'dark');
+    expect(json['text_scale'], 1.3);
+
+    expect(roundTrip().setup, const ShotSetup());
+    expect(written().keys, ['run', 'shots']);
 
     // The screen without a viewport, a keyboard without a tint.
-    const bare = ShotSetup(capture: ScreenCapture(), keyboard: Keyboard(300));
-    const RunManifest(run: 'r', shots: [], setup: bare).write(dir);
-    final bareBack = RunManifest.read(dir);
-    expect(bareBack.setup, bare);
-    expect(bareBack.toJson().keys, ['run', 'capture', 'keyboard', 'shots']);
+    roundTrip(
+      setup: const ShotSetup(capture: ScreenCapture(), keyboard: Keyboard(300)),
+    );
+    expect(written().keys, ['run', 'capture', 'keyboard', 'shots']);
   });
 }

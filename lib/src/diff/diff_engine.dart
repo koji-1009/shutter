@@ -29,22 +29,15 @@ RunDiff diffRuns(
   CompositeDirection? composite,
   Map<(int, int), img.Image> titles = const {},
 }) {
-  final beforeShots = {for (final s in before.manifest.shots) s.id: s};
-  final afterShots = {for (final s in after.manifest.shots) s.id: s};
-  final ids = {...beforeShots.keys, ...afterShots.keys};
+  final output = _Output(
+    dir: dir,
+    images: images,
+    composite: composite,
+    titles: titles,
+  );
   final entries = [
-    for (final id in ids)
-      _entry(
-        id,
-        before,
-        beforeShots[id],
-        after,
-        afterShots[id],
-        dir: dir,
-        images: images,
-        composite: composite,
-        titles: titles,
-      ),
+    for (final (id, a, b) in _pairs(before, after))
+      _entry(id, _side(before, a), _side(after, b), output),
   ];
   entries.sort((a, b) {
     final byStatus = a.status.index.compareTo(b.status.index);
@@ -74,12 +67,10 @@ List<CompositeLayout> compositeLayouts(
   StoredRun after, {
   required CompositeDirection direction,
 }) {
-  final beforeShots = {for (final s in before.manifest.shots) s.id: s};
-  final afterShots = {for (final s in after.manifest.shots) s.id: s};
   final layouts = <CompositeLayout>[];
-  for (final id in {...beforeShots.keys, ...afterShots.keys}) {
-    final a = _read(before, beforeShots[id]);
-    final b = _read(after, afterShots[id]);
+  for (final (_, beforeShot, afterShot) in _pairs(before, after)) {
+    final a = _read(before, beforeShot);
+    final b = _read(after, afterShot);
     if (a == null && b == null) continue;
     // Identical files are identical pixels: no sheet, so no title to draw.
     if (a != null && b != null && _sameBytes(a, b)) continue;
@@ -95,67 +86,121 @@ List<CompositeLayout> compositeLayouts(
   return layouts;
 }
 
-DiffEntry _entry(
-  String id,
-  StoredRun beforeRun,
-  Shot? before,
-  StoredRun afterRun,
-  Shot? after, {
-  required String? dir,
-  required bool images,
-  required CompositeDirection? composite,
-  required Map<(int, int), img.Image> titles,
-}) {
-  final beforeBytes = _read(beforeRun, before);
-  final afterBytes = _read(afterRun, after);
+/// Each shot id of [before] and [after], with its shot in each run.
+Iterable<(String, Shot?, Shot?)> _pairs(
+  StoredRun before,
+  StoredRun after,
+) sync* {
+  final beforeShots = {for (final s in before.manifest.shots) s.id: s};
+  final afterShots = {for (final s in after.manifest.shots) s.id: s};
+  for (final id in {...beforeShots.keys, ...afterShots.keys}) {
+    yield (id, beforeShots[id], afterShots[id]);
+  }
+}
+
+/// One side of an entry: its shot, and the bytes of the shot's PNG.
+typedef _Side = ({Shot? shot, Uint8List? png});
+
+_Side _side(StoredRun run, Shot? shot) => (shot: shot, png: _read(run, shot));
+
+DiffEntry _entry(String id, _Side before, _Side after, _Output output) {
   Rgba? beforeImage;
   Rgba? afterImage;
   PixelDiff? pixels;
-  if (beforeBytes != null && afterBytes != null) {
-    if (_sameBytes(beforeBytes, afterBytes)) {
+  if ((before.png, after.png) case (final a?, final b?)) {
+    if (_sameBytes(a, b)) {
       // Identical files are identical pixels; skip decoding.
       pixels = const PixelDiff(differing: 0, total: 0);
     } else {
-      beforeImage = Rgba.decode(beforeBytes);
-      afterImage = Rgba.decode(afterBytes);
+      beforeImage = Rgba.decode(a);
+      afterImage = Rgba.decode(b);
       pixels = comparePixels(beforeImage, afterImage);
     }
   }
+  final status = _status(before, after, pixels);
+  final (diffPng, compositePng) = output.write(
+    id,
+    before,
+    after,
+    decoded: (beforeImage, afterImage),
+    pixels: pixels,
+  );
+  final (beforeShot, afterShot) = (before.shot, after.shot);
+  return DiffEntry(
+    status: status,
+    shot: (afterShot ?? beforeShot)!,
+    diffRatio: pixels?.ratio,
+    beforeSize:
+        status == DiffStatus.changed && beforeShot!.size != afterShot!.size
+        ? beforeShot.size
+        : null,
+    beforePng: beforeShot?.png,
+    afterPng: afterShot?.png,
+    diffPng: diffPng,
+    compositePng: compositePng,
+  );
+}
 
-  // An error is part of what was shot: the same error and the same image
-  // on both sides is no change; a new, fixed, or different error is one.
-  final DiffStatus status;
-  if (before == null) {
-    status = DiffStatus.added;
-  } else if (after == null) {
-    status = DiffStatus.removed;
-  } else if (before.status != after.status ||
-      before.error != after.error ||
-      (beforeBytes == null) != (afterBytes == null) ||
-      (pixels?.differing ?? 0) > 0) {
-    status = DiffStatus.changed;
-  } else {
-    status = DiffStatus.unchanged;
-  }
+/// An error is part of what was shot: the same error and the same image
+/// on both sides is no change; a new, fixed, or different error is one.
+DiffStatus _status(_Side before, _Side after, PixelDiff? pixels) =>
+    switch ((before.shot, after.shot)) {
+      (null, _) => DiffStatus.added,
+      (_, null) => DiffStatus.removed,
+      (final b?, final a?)
+          when b.status != a.status ||
+              b.error != a.error ||
+              (before.png == null) != (after.png == null) ||
+              (pixels?.differing ?? 0) > 0 =>
+        DiffStatus.changed,
+      _ => DiffStatus.unchanged,
+    };
 
-  // What a sheet can show: differing pixels, or an image on one side only.
-  // A shot the code no longer has, or no longer renders, is the change.
-  final oneSided = (beforeBytes == null) != (afterBytes == null);
-  if (oneSided && composite != null) {
-    beforeImage = beforeBytes == null ? null : Rgba.decode(beforeBytes);
-    afterImage = afterBytes == null ? null : Rgba.decode(afterBytes);
-  }
-  final showable = oneSided || (pixels?.differing ?? 0) > 0;
+/// What [diffRuns] writes for each entry, and where.
+class const _Output({
+  /// The diff directory; none writes nothing.
+  required final String? dir,
 
-  String? diffPng;
-  String? compositePng;
-  if (dir != null && showable) {
+  /// Write `<id>.png`, marking the differing pixels.
+  required final bool images,
+
+  /// Write `<id>-composite.png`, laid out this way.
+  required final CompositeDirection? composite,
+
+  /// The title drawn for each sheet, by [CompositeLayout.title].
+  required final Map<(int, int), img.Image> titles,
+}) {
+  /// Writes the images of entry [id]. [decoded] holds the before and after
+  /// images when both sides have an image and their bytes differ.
+  /// Returns the file names of the diff image and the sheet written.
+  (String?, String?) write(
+    String id,
+    _Side before,
+    _Side after, {
+    required (Rgba?, Rgba?) decoded,
+    required PixelDiff? pixels,
+  }) {
+    // What a sheet can show: differing pixels, or an image on one side
+    // only. A shot the code no longer has, or no longer renders, is the
+    // change.
+    final oneSided = (before.png == null) != (after.png == null);
+    final dir = this.dir;
+    if (dir == null || !(oneSided || (pixels?.differing ?? 0) > 0)) {
+      return (null, null);
+    }
+    var (beforeImage, afterImage) = decoded;
+    if (oneSided && composite != null) {
+      beforeImage = before.png == null ? null : Rgba.decode(before.png!);
+      afterImage = after.png == null ? null : Rgba.decode(after.png!);
+    }
     final marked = diffImage(beforeImage ?? _absent, afterImage ?? _absent);
+    String? diffPng;
+    String? compositePng;
     if (images && beforeImage != null && afterImage != null) {
       diffPng = '$id.png';
       File(p.join(dir, diffPng)).writeAsBytesSync(img.encodePng(marked));
     }
-    if (composite != null) {
+    if (composite case final direction?) {
       compositePng = '$id-composite.png';
       File(p.join(dir, compositePng)).writeAsBytesSync(
         img.encodePng(
@@ -164,26 +209,14 @@ DiffEntry _entry(
             marked,
             afterImage,
             pixels: pixels,
-            direction: composite,
+            direction: direction,
             titles: titles,
           ),
         ),
       );
     }
+    return (diffPng, compositePng);
   }
-
-  return DiffEntry(
-    status: status,
-    shot: (after ?? before)!,
-    diffRatio: pixels?.ratio,
-    beforeSize: status == DiffStatus.changed && before!.size != after!.size
-        ? before.size
-        : null,
-    beforePng: before?.png,
-    afterPng: after?.png,
-    diffPng: diffPng,
-    compositePng: compositePng,
-  );
 }
 
 /// One entry's sheet. [pixels] is null on a one-sided entry, where every

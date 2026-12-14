@@ -39,7 +39,7 @@ class const RunDiff({
   /// Sorted by status, then by file and line.
   required final List<DiffEntry> entries,
 
-  /// The shell, actions, and capture of each run.
+  /// What each run was shot with besides its previews.
   final RunSetup beforeSetup = const RunSetup(),
   final RunSetup afterSetup = const RunSetup(),
 }) {

@@ -274,7 +274,7 @@ class HostFallback(
   }
 
   /// The font of [candidates], in directory order, to draw [c] with; null
-  /// when none draws it. See [cover] for the order of preference.
+  /// when none draws it.
   static HostFont? _best(int c, List<HostFont> candidates) {
     // Of the candidates as near the regular weight, the first that draws
     // it is in the most preferred directory.

@@ -20,7 +20,8 @@ class const CaptureRequest({
   final WidgetShot? widget,
 
   /// What the run does to every preview besides rendering it, as the
-  /// run's manifest records it. Its actions are taken from [actions].
+  /// run's manifest records it. The engine performs [actions], not the
+  /// setup's text of them.
   final RunSetup setup = const RunSetup(),
 
   /// Performed on every preview before the capture, in order.

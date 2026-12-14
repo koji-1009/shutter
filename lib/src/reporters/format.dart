@@ -11,9 +11,8 @@ String formatFile(RecordedFile file) =>
     '{path: ${yamlScalar(file.path)}, sha256: ${file.sha256}}';
 
 /// The fields of [setup] a report writes, key to value as the report
-/// writes it, in the order it writes them. Each prints differently from
-/// its default, so a field is the default when it prints as
-/// `const RunSetup()`'s does.
+/// writes it, in the order it writes them. A field is the default when
+/// it prints as `const RunSetup()`'s does.
 Map<String, String> setupFields(RunSetup setup) => {
   'shell': switch (setup.shell) {
     final shell? => formatFile(shell),

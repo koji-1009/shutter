@@ -154,8 +154,9 @@ class Project({
   String shown(String absolutePath) =>
       p.isWithin(root, absolutePath) ? relative(absolutePath) : absolutePath;
 
-  /// Absolute path of a path [shown] as [shown] gives it.
-  String absolute(String shown) => p.normalize(p.join(root, shown));
+  /// Absolute path of [path], as [shown] gives it: project-relative, or
+  /// absolute.
+  String absolute(String path) => p.normalize(p.join(root, path));
 
   /// `package:` URI of a file under `lib/`.
   String packageUri(String absolutePath) {

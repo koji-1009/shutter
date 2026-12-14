@@ -96,8 +96,8 @@ Iterable<(String, Shot?, Shot?)> _pairs(
   }
 }
 
-/// One side of an entry: its shot, the bytes of the shot's PNG, and its
-/// image, decoded the first time it is needed.
+/// One side of an entry; its [image] is decoded the first time it is
+/// needed.
 class _Side(
   final Shot? shot,
 

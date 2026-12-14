@@ -176,11 +176,11 @@ class const RunSetup({
   final ShotBrightness brightness = ShotBrightness.light,
   final double textScale = 1,
 
-  /// The locale reported as the device's, as a language tag (`ja-JP`)
-  /// (`--locale`).
+  /// The locale reported as the device's, as a language tag such as
+  /// `ja-JP` (`--locale`).
   final String? locale,
 }) {
-  /// The setup [json], a manifest, records; a field it omits is the
+  /// The setup a manifest's [json] records; a field it omits is the
   /// default.
   factory RunSetup.fromJson(Map<String, Object?> json) => RunSetup(
     shell: _recordedFile(json['shell']),

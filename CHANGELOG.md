@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0
 
 The Dart library declares what a run is shot with, and what it returns, once; the commands do not change.
 

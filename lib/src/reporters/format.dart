@@ -21,7 +21,7 @@ Map<String, String> setupFields(ShotSetup setup) => {
     final shell? => formatFile(shell),
     null => 'default',
   },
-  'image': setup.semantics ? 'semantics' : 'paint',
+  'image': imageName(semantics: setup.semantics),
   'platform': setup.platform.name,
   'pixel_ratio': formatNumber(setup.pixelRatio),
   'safe_area': switch (setup.safeArea) {
@@ -38,7 +38,7 @@ Map<String, String> setupFields(ShotSetup setup) => {
   },
   'actions':
       '[${[for (final action in setup.actions) yamlScalar(action.label)].join(', ')}]',
-  'capture': setup.capture is ScreenCapture ? 'screen' : 'preview',
+  'capture': setup.capture.name,
   // The default is the viewport the preview's size gives.
   'viewport': switch (setup.capture) {
     ScreenCapture(:final viewport?) => formatSize(viewport),

@@ -26,7 +26,7 @@ const unboundedSize = 'unbounded';
     null => null,
   };
   final actions = parseActions(args);
-  final screen = args.option('capture') == 'screen';
+  final screen = args.option('capture') == const ScreenCapture().name;
   final viewport = switch (args.option('viewport')) {
     final raw? => parseViewport(raw),
     null => null,

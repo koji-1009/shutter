@@ -93,7 +93,7 @@ ShotSetup _setupFromJson(Map<String, Object?> json) {
       for (final label in (json['actions'] as List<Object?>?) ?? const [])
         parseAction(label as String)!,
     ],
-    capture: json['capture'] == 'screen'
+    capture: json['capture'] == const ScreenCapture().name
         ? ScreenCapture(
             viewport: switch (json['viewport']) {
               [final num w, final num h] => LogicalSize(
@@ -119,7 +119,7 @@ ShotSetup _setupFromJson(Map<String, Object?> json) {
           in ((json['network_images'] as Map<String, Object?>?) ?? {}).entries)
         key: ?_file(value),
     },
-    semantics: json['image'] == 'semantics',
+    semantics: json['image'] == imageName(semantics: true),
     platform: switch (json['platform']) {
       final String name => ShotPlatform.values.byName(name),
       _ => plain.platform,
@@ -146,7 +146,7 @@ ShotSetup _setupFromJson(Map<String, Object?> json) {
 Map<String, Object?> _setupToJson(ShotSetup setup) {
   const plain = ShotSetup();
   return {
-    if (setup.semantics) 'image': 'semantics',
+    if (setup.semantics) 'image': imageName(semantics: true),
     if (setup.shell case final shell?) 'shell': _fileJson(shell),
     if (setup.platform != plain.platform) 'platform': setup.platform.name,
     if (setup.pixelRatio != plain.pixelRatio)
@@ -160,9 +160,9 @@ Map<String, Object?> _setupToJson(ShotSetup setup) {
     'locale': ?setup.locale,
     if (setup.actions.isNotEmpty)
       'actions': [for (final action in setup.actions) action.label],
-    if (setup.capture case ScreenCapture(:final viewport)) ...{
-      'capture': 'screen',
-      if (viewport case LogicalSize(:final width, :final height)?)
+    if (setup.capture case final ScreenCapture capture) ...{
+      'capture': capture.name,
+      if (capture.viewport case LogicalSize(:final width, :final height)?)
         'viewport': [jsonNumber(width), jsonNumber(height)],
     },
     if (setup.keyboard case Keyboard(:final height, :final tint)?) ...{

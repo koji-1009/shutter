@@ -36,6 +36,6 @@ export 'src/engine/progress.dart';
 export 'src/run/interaction.dart' hide parseAction;
 export 'src/run/logical_size.dart';
 export 'src/run/run_store.dart' show PruneResult;
-export 'src/run/setup.dart';
+export 'src/run/setup.dart' hide imageName;
 export 'src/run/shot_run.dart' hide bySource;
 export 'src/shutter_exception.dart';

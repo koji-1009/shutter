@@ -49,11 +49,22 @@ final class const ShotFile(
 /// What a shot's PNG holds, as `--capture`.
 sealed class ShotCapture {
   const ShotCapture();
+
+  /// What `--capture`, the manifest, and the reports call it.
+  String get name;
 }
+
+/// What the manifest and the reports call the image a run draws: its
+/// semantics tree with [semantics], else its paint.
+String imageName({required bool semantics}) =>
+    semantics ? 'semantics' : 'paint';
 
 /// The preview alone.
 final class PreviewCapture extends ShotCapture {
   const PreviewCapture();
+
+  @override
+  String get name => 'preview';
 
   @override
   bool operator ==(Object other) => other is PreviewCapture;
@@ -72,6 +83,9 @@ final class const ScreenCapture({
   /// preview's size gives.
   final LogicalSize? viewport,
 }) extends ShotCapture {
+  @override
+  String get name => 'screen';
+
   @override
   bool operator ==(Object other) =>
       other is ScreenCapture && other.viewport == viewport;

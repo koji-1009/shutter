@@ -1,11 +1,9 @@
 import 'package:args/command_runner.dart';
 
 import '../api/shoot.dart';
-import '../api/shot.dart';
 import '../reporters/format.dart';
 import '../reporters/shot_reporter.dart';
 import '../run/manifest.dart';
-import '../shutter_exception.dart';
 import 'context.dart';
 import 'io_sinks.dart';
 import 'shot_options.dart';
@@ -181,80 +179,8 @@ class ShotCommand(final ShutterContext context, {final bool semantics = false})
 
   @override
   Future<int> run() async {
-    final args = argResults!;
-    final settle = parseCount(args, 'settle');
-    final source = args.option('widget');
-    final imports = args.multiOption('import');
-    final rawSize = args.option('size');
-    final size = switch (rawSize) {
-      final raw? => parseWidgetSize(raw),
-      null => null,
-    };
-    final actions = parseActions(args);
-    final screen = args.option('capture') == 'screen';
-    final viewport = switch (args.option('viewport')) {
-      final raw? => parseViewport(raw),
-      null => null,
-    };
-    final keyboard = switch (args.option('keyboard')) {
-      final raw? => parseKeyboard(raw),
-      null => null,
-    };
-    final keyboardTint = switch (semantics
-        ? null
-        : args.option('keyboard-tint')) {
-      final raw? => parseKeyboardTint(raw),
-      null => null,
-    };
-    final networkImages = parseNetworkImages(args.multiOption('network-image'));
-    final platform = ShotPlatform.values.byName(args.option('platform')!);
-    final pixelRatio = parsePixelRatio(args.option('pixel-ratio')!);
-    final safeArea = switch (args.option('safe-area')) {
-      final raw? => parseSafeArea(raw),
-      null => null,
-    };
-    final brightness = ShotBrightness.values.byName(args.option('brightness')!);
-    final textScale = parseTextScale(args.option('text-scale')!);
-    final files = args.rest;
-    if (source == null && (imports.isNotEmpty || rawSize != null)) {
-      throw ShutterException.usage('--import and --size need --widget.');
-    }
-    if (keyboardTint != null && keyboard == null) {
-      throw ShutterException.usage('--keyboard-tint needs --keyboard.');
-    }
-    if (viewport != null && !screen) {
-      throw ShutterException.usage('--viewport needs --capture screen.');
-    }
-    if ((source == null) == files.isEmpty) {
-      throw ShutterException.usage(
-        'Name the preview files to shoot, or give --widget; not both.',
-      );
-    }
-    final run = await shoot(
-      context,
-      switch (source) {
-        final source? => WidgetExpression(source, imports: imports, size: size),
-        null => PreviewFiles(files),
-      },
-      settle: Duration(milliseconds: settle),
-      shell: args.option('shell'),
-      actions: actions,
-      capture: screen
-          ? ScreenCapture(viewport: viewport)
-          : const PreviewCapture(),
-      keyboard: switch (keyboard) {
-        final height? => Keyboard(height, tint: keyboardTint),
-        null => null,
-      },
-      networkImages: networkImages,
-      platform: platform,
-      pixelRatio: pixelRatio,
-      safeArea: safeArea,
-      brightness: brightness,
-      textScale: textScale,
-      locale: args.option('locale'),
-      semantics: semantics,
-    );
+    final (subject, options) = parseShot(argResults!, semantics: semantics);
+    final run = await shoot(context, subject, options);
     reportShots(run.manifest, run.dir, ShutterIO.stdoutSink);
     return run.manifest.exitCode;
   }

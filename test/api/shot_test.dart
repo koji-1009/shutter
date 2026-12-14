@@ -51,21 +51,23 @@ void main() {
           imports: ['lib/ui/b.dart', 'package:flutter/material.dart'],
           size: LogicalSize(200, 56.5),
         ),
-        settle: const Duration(milliseconds: 700),
-        actions: const [
-          ShotAction.tap(ShotTarget.text('Open')),
-          ShotAction.enter(ShotTarget.label('Email'), 'a@example.com'),
-          ShotAction.hover(ShotTarget.type('DropdownButton<String>')),
-        ],
-        capture: const ScreenCapture(viewport: LogicalSize(390, 844)),
-        keyboard: const Keyboard(336, tint: 0xFF9E9E9E),
-        networkImages: {'https://example.com/a.png': 'test/images/a.png'},
-        platform: ShotPlatform.ios,
-        pixelRatio: 3,
-        safeArea: const SafeAreaInsets(top: 59, bottom: 34),
-        brightness: ShotBrightness.dark,
-        textScale: 1.3,
-        locale: 'zh_hant_tw',
+        const ShotOptions(
+          settle: Duration(milliseconds: 700),
+          actions: [
+            ShotAction.tap(ShotTarget.text('Open')),
+            ShotAction.enter(ShotTarget.label('Email'), 'a@example.com'),
+            ShotAction.hover(ShotTarget.type('DropdownButton<String>')),
+          ],
+          capture: ScreenCapture(viewport: LogicalSize(390, 844)),
+          keyboard: Keyboard(336, tint: 0xFF9E9E9E),
+          networkImages: {'https://example.com/a.png': 'test/images/a.png'},
+          platform: ShotPlatform.ios,
+          pixelRatio: 3,
+          safeArea: SafeAreaInsets(top: 59, bottom: 34),
+          brightness: ShotBrightness.dark,
+          textScale: 1.3,
+          locale: 'zh_hant_tw',
+        ),
       );
       final run = shotRun(stored);
       final dir = p.join(root, '.dart_tool', 'shutter', 'runs', run.id);
@@ -147,7 +149,7 @@ void main() {
     final stored = await shoot(
       fakeContext(root, engine: engine),
       const WidgetExpression('B()'),
-      locale: 'iw-BU',
+      const ShotOptions(locale: 'iw-BU'),
     );
     expect(engine.requests.single.locale, ('he', null, 'MM'));
     expect(stored.manifest.setup.locale, 'he-MM');
@@ -182,10 +184,12 @@ void main() {
       await shoot(
         fakeContext(root, engine: engine),
         const PreviewFiles(['lib/preview/a.dart']),
-        capture: const ScreenCapture(),
-        keyboard: const Keyboard(300),
-        semantics: true,
-        onProgress: events.add,
+        ShotOptions(
+          capture: const ScreenCapture(),
+          keyboard: const Keyboard(300),
+          semantics: true,
+          onProgress: events.add,
+        ),
       ),
     );
     expect(run.shots, isEmpty);
@@ -242,15 +246,17 @@ void main() {
     }) => shoot(
       fakeContext(root),
       subject,
-      settle: settle,
-      actions: actions,
-      capture: capture,
-      keyboard: keyboard,
-      pixelRatio: pixelRatio,
-      safeArea: safeArea,
-      textScale: textScale,
-      locale: locale,
-      semantics: semantics,
+      ShotOptions(
+        settle: settle,
+        actions: actions,
+        capture: capture,
+        keyboard: keyboard,
+        pixelRatio: pixelRatio,
+        safeArea: safeArea,
+        textScale: textScale,
+        locale: locale,
+        semantics: semantics,
+      ),
     );
     await expectLater(
       run(settle: const Duration(milliseconds: -1)),
@@ -368,7 +374,9 @@ void main() {
       shoot(
         fakeContext(createProject()),
         const WidgetExpression('A()'),
-        networkImages: {'https://example.com/a.png': 'nope.png'},
+        const ShotOptions(
+          networkImages: {'https://example.com/a.png': 'nope.png'},
+        ),
       ),
       throwsA(
         isA<ShutterException>().having((e) => e.exitCode, 'exitCode', 66),

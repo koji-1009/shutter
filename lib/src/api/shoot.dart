@@ -18,30 +18,52 @@ import '../shutter_exception.dart';
 import 'locale_codes.dart';
 import 'shot.dart';
 
-/// Shoots [subject] as [shot] does, in the project at or above the
-/// working directory of [context], which relative paths are relative to.
-/// Returns the new run, its manifest written. Throws a
+/// What [shoot] shoots a subject with: the arguments of [shot] besides
+/// the project directory and the subject, as [shot] documents them.
+class const ShotOptions({
+  final Duration settle = const Duration(milliseconds: 300),
+  final String? shell,
+  final List<ShotAction> actions = const [],
+  final ShotCapture capture = const PreviewCapture(),
+  final Keyboard? keyboard,
+  final Map<String, String> networkImages = const {},
+  final ShotPlatform platform = ShotPlatform.android,
+  final double pixelRatio = defaultPixelRatio,
+  final SafeAreaInsets? safeArea,
+  final ShotBrightness brightness = ShotBrightness.light,
+  final double textScale = 1,
+  final String? locale,
+  final bool semantics = false,
+  final void Function(ShotProgress event)? onProgress,
+});
+
+/// Shoots [subject] with [options] as [shot] does, in the project at or
+/// above the working directory of [context], which relative paths are
+/// relative to. Returns the new run, its manifest written. Throws a
 /// [ShutterException], leaving the project as it was, when the run cannot
 /// be shot. `shutter shot` reports the run; [shot] returns it as a
 /// [ShotRun].
 Future<StoredRun> shoot(
   ShutterContext context,
-  ShotSubject subject, {
-  Duration settle = const Duration(milliseconds: 300),
-  String? shell,
-  List<ShotAction> actions = const [],
-  ShotCapture capture = const PreviewCapture(),
-  Keyboard? keyboard,
-  Map<String, String> networkImages = const {},
-  ShotPlatform platform = ShotPlatform.android,
-  double pixelRatio = defaultPixelRatio,
-  SafeAreaInsets? safeArea,
-  ShotBrightness brightness = ShotBrightness.light,
-  double textScale = 1,
-  String? locale,
-  bool semantics = false,
-  void Function(ShotProgress event)? onProgress,
-}) async {
+  ShotSubject subject, [
+  ShotOptions options = const ShotOptions(),
+]) async {
+  final ShotOptions(
+    :settle,
+    :shell,
+    :actions,
+    :capture,
+    :keyboard,
+    :networkImages,
+    :platform,
+    :pixelRatio,
+    :safeArea,
+    :brightness,
+    :textScale,
+    :locale,
+    :semantics,
+    :onProgress,
+  ) = options;
   if (settle.isNegative) {
     throw ShutterException.usage('settle must not be negative ($settle).');
   }

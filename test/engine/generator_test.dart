@@ -194,12 +194,18 @@ void main() {
     expect(plain, isNot(contains('keyboard')));
     expect(plain, isNot(contains('networkImages:')));
     expect(plain, isNot(contains('semantics:')));
-    expect(plain, isNot(contains('platform:')));
-    expect(plain, isNot(contains('pixelRatio:')));
     expect(plain, isNot(contains('safeArea:')));
-    expect(plain, isNot(contains('brightness:')));
-    expect(plain, isNot(contains('textScale:')));
     expect(plain, isNot(contains('locale:')));
+    // ShotSetup's defaults, which the harness does not repeat.
+    expect(
+      plain,
+      contains(
+        '      platform: .android,\n'
+        '      pixelRatio: 2.0,\n'
+        '      brightness: .light,\n'
+        '      textScale: 1.0,\n',
+      ),
+    );
     final japanese = mainSource(
       const [],
       GeneratorConfig(

@@ -159,23 +159,18 @@ String mainSource(List<String> helpers, GeneratorConfig config) {
     }
     buffer.writeln('      },');
   }
-  const plain = ShotSetup();
   if (setup.semantics) buffer.writeln('      semantics: true,');
-  if (setup.platform != plain.platform) {
-    buffer.writeln('      platform: .${setup.platform.targetPlatform},');
-  }
-  if (setup.pixelRatio != plain.pixelRatio) {
-    buffer.writeln('      pixelRatio: ${setup.pixelRatio},');
-  }
+  // Written though they are the default: the harness has none of its
+  // own, so ShotSetup's are the only ones.
+  buffer
+    ..writeln('      platform: .${setup.platform.targetPlatform},')
+    ..writeln('      pixelRatio: ${setup.pixelRatio},');
   if (setup.safeArea case SafeAreaInsets(:final top, :final bottom)?) {
     buffer.writeln('      safeArea: ($top, $bottom),');
   }
-  if (setup.brightness != plain.brightness) {
-    buffer.writeln('      brightness: .${setup.brightness.name},');
-  }
-  if (setup.textScale != plain.textScale) {
-    buffer.writeln('      textScale: ${setup.textScale},');
-  }
+  buffer
+    ..writeln('      brightness: .${setup.brightness.name},')
+    ..writeln('      textScale: ${setup.textScale},');
   if (setup.locale case final tag?) {
     final (language, script, country) = localeCodes(tag);
     final codes = [

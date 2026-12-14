@@ -87,7 +87,7 @@ class ShotCommand(final ShutterContext context, {final bool semantics = false})
             'What the PNG holds: the preview, or the whole screen (the '
             'viewport, with menus and dialogs above the preview).',
         allowed: ['preview', 'screen'],
-        defaultsTo: 'preview',
+        defaultsTo: _plain.capture is ScreenCapture ? 'screen' : 'preview',
       )
       ..addOption(
         'viewport',

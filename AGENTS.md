@@ -8,7 +8,7 @@ Conventions for AI coding agents (Claude Code, Cursor, Codex, etc.) and human co
 * `lib/shutter.dart` — the public library: `shot`, `diff`, `doctor`, and `prune` as functions, for Dart tools that shoot without starting a process. Everything else under `lib/src/` is private to the package.
 * `lib/src/api/` — the library's functions and types (`shot.dart`, `diff.dart`, `doctor.dart`, `prune.dart`); `shoot.dart`, the run that `shutter shot` and `shot` share: it checks the arguments, which `shutter shot` builds from its options, and shoots; `locale_codes.dart`, the language tag of `--locale`, read as `dart:ui`'s `Locale` reads it; and `compare.dart`, the comparison `shutter diff` and `diff` share.
 * `lib/src/entry_point.dart` — `runApp` (guarded zone) and `runShutter` (exception → sysexits mapping). Tests drive `runShutter` with a `ShutterContext`.
-* `lib/src/shutter_exception.dart` — expected failures with their sysexits code; `lib/src/version.dart` — `packageVersion`, generated from `pubspec.yaml` by `dart run build_version@`; `lib/src/dart_literal.dart` — Dart string literals for generated code.
+* `lib/src/shutter_exception.dart` — expected failures with their sysexits code; `lib/src/version.dart` — `packageVersion`, generated from `pubspec.yaml` by `dart run build_version@2.2.1`; `lib/src/dart_literal.dart` — Dart string literals for generated code.
 * `lib/src/cli/` — `CommandRunner` plus one file per subcommand. `context.dart` defines `ShutterContext`, which carries the working directory, clock, environment, and engine factory so commands run in tests without Flutter. `shot_options.dart` parses `shot`'s arguments; `shot_command.dart` is `semantics` too. `agent_text.dart` and `manual_text.dart` are const mirrors of `doc/agent.md` and `doc/manual.md`; `test/cli/text_parity_test.dart` enforces byte equality. `text_command.dart` prints a mirror's core (the text before its first `## ` heading), the sections named by their heading's slug, or `all`; `test/cli/text_command_test.dart` checks each core's index against the headings and its size.
 * `lib/src/project/` — project root and pubspec fields, preview-dir convention, Flutter SDK lookup, and the `Process.run` seam the engine uses.
 * `lib/src/scan/` — the previews of the preview files `shot` is given, with the analyzer's resolution: which annotations are previews, and each name they use rewritten through an import prefix. Tests resolve against a stub `package:flutter` (`test/helpers.dart`) and the Dart SDK running them.
@@ -68,7 +68,7 @@ dart test -P e2e                           # needs Flutter; drives example/
 
 ## Release flow
 
-1. Bump `version:` in `pubspec.yaml`, then run `dart run build_version@` to regenerate `lib/src/version.dart`; CI's `dart run build_version@ --check` fails when they drift.
+1. Bump `version:` in `pubspec.yaml`, then run `dart run build_version@2.2.1` to regenerate `lib/src/version.dart`; CI's `dart run build_version@2.2.1 --check` fails when they drift.
 2. Add a `## X.Y.Z` section to `CHANGELOG.md`.
 3. Run `dart pub publish --dry-run` and check the archive contents against `.pubignore`.
 4. The release commit is `chore(release): X.Y.Z` on a `release/vX.Y.Z` branch, merged via PR.

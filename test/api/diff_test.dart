@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shutter/shutter.dart';
 import 'package:shutter/src/api/compare.dart';
-import 'package:shutter/src/api/diff.dart' show shotDiff;
+import 'package:shutter/src/api/results.dart' show shotDiff;
 import 'package:shutter/src/project/project.dart';
 import 'package:shutter/src/run/manifest.dart';
 import 'package:test/test.dart';

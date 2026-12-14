@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:shutter/shutter.dart';
+import 'package:shutter/src/api/results.dart' show shotRun;
 import 'package:shutter/src/api/shoot.dart';
-import 'package:shutter/src/api/shot.dart' show shotRun;
 import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/run_store.dart';
 import 'package:test/test.dart';

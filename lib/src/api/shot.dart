@@ -5,8 +5,8 @@ import '../engine/interaction.dart';
 import '../engine/progress.dart';
 import '../reporters/format.dart';
 import '../run/manifest.dart';
-import '../run/run_store.dart';
 import '../shutter_exception.dart';
+import 'results.dart';
 import 'shoot.dart';
 
 /// What a run shoots: the previews of [PreviewFiles], or one
@@ -350,34 +350,3 @@ Future<ShotRun> shot(
     onProgress: onProgress,
   ),
 ).then(shotRun);
-
-/// [run] as [shot] returns it.
-ShotRun shotRun(StoredRun run) => ShotRun(
-  id: run.manifest.run,
-  dir: run.dir,
-  shots: [
-    for (final shot in run.manifest.shots)
-      shotResult(shot, png: run.pngPath(shot)),
-  ],
-);
-
-/// [shot] as a [ShotResult], its PNG at the absolute path [png].
-ShotResult shotResult(Shot shot, {required String? png}) => ShotResult(
-  id: shot.id,
-  status: shot.status,
-  name: shot.name,
-  file: shot.file,
-  line: shot.line,
-  size: logicalSize(shot.size),
-  brightness: shot.brightness,
-  textScaleFactor: shot.textScaleFactor,
-  png: png,
-  error: shot.error,
-  at: shot.at,
-);
-
-/// [size], `(width, height)`, as a [LogicalSize].
-LogicalSize? logicalSize((double, double)? size) => switch (size) {
-  (final width, final height)? => LogicalSize(width, height),
-  null => null,
-};

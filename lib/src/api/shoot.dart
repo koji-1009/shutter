@@ -8,11 +8,13 @@ import '../engine/engine.dart';
 import '../engine/interaction.dart';
 import '../engine/progress.dart';
 import '../engine/widget_shot.dart';
+import '../project/flutter_sdk.dart';
 import '../project/project.dart';
 import '../reporters/format.dart';
 import '../run/manifest.dart';
 import '../run/run_store.dart';
 import '../run/timestamp_id.dart';
+import '../scan/candidate.dart';
 import '../scan/scanner.dart';
 import '../shutter_exception.dart';
 import 'locale_codes.dart';
@@ -48,21 +50,92 @@ Future<StoredRun> shoot(
   ShotSubject subject, [
   ShotOptions options = const ShotOptions(),
 ]) async {
+  final checked = _check(subject, options);
+  final imagePaths = {
+    for (final MapEntry(key: url, value: file) in options.networkImages.entries)
+      url: _networkImageFile(context, url, file),
+  };
+  final project = context.project();
+  requireFlutterTest(project);
+  final shellPath = _shell(context, project, options.shell);
+  final sdk = context.sdk();
+  final (paths, widget) = _resolve(
+    context,
+    project,
+    subject,
+    widgetSize: checked.widgetSize,
+  );
+  final libraries = await _scan(project, sdk, paths, options.onProgress);
+  // Hashed before rendering, so the record is the file that was shot.
+  final shellRecord = shellPath == null ? null : _record(project, shellPath);
+  final setup = RunSetup(
+    actions: [for (final action in options.actions) action.label],
+    screen: options.capture is ScreenCapture,
+    viewport: checked.viewport,
+    keyboard: options.keyboard?.height,
+    keyboardTint: options.keyboard?.tint,
+    networkImages: {
+      for (final MapEntry(key: url, value: path) in imagePaths.entries)
+        url: _record(project, path),
+    },
+    semantics: options.semantics,
+    platform: options.platform,
+    pixelRatio: options.pixelRatio,
+    safeArea: checked.safeArea,
+    brightness: options.brightness,
+    textScale: options.textScale,
+    locale: switch (checked.locale) {
+      final codes? => languageTag(codes),
+      null => null,
+    },
+  );
+  final runDir = createTimestampDir(project.runsDir, context.clock());
+  final engine = context.engineFactory(sdk);
+  final shots = await engine.capture(
+    CaptureRequest(
+      project: project,
+      libraries: libraries,
+      runDir: runDir,
+      settleMs: options.settle.inMilliseconds,
+      widget: widget,
+      shell: shellPath,
+      setup: setup,
+      actions: options.actions,
+      networkImages: imagePaths,
+      locale: checked.locale,
+      onProgress: options.onProgress,
+    ),
+  );
+  final manifest = RunManifest(
+    run: p.basename(runDir),
+    shots: [...shots]..sort(Shot.bySource),
+    shell: shellRecord,
+    setup: setup,
+  )..write(runDir);
+  return StoredRun(runDir, manifest);
+}
+
+/// [subject] and [options] checked on their own, before anything is
+/// read: the safe area insets, the locale codes, the viewport, and the
+/// widget's size, in the form the engine takes them. Throws a usage error
+/// for a value out of range, or values that do not go together.
+({
+  (double, double)? safeArea,
+  (String, String?, String?)? locale,
+  (double, double)? viewport,
+  (double, double)? widgetSize,
+})
+_check(ShotSubject subject, ShotOptions options) {
   final ShotOptions(
     :settle,
-    :shell,
     :actions,
     :capture,
     :keyboard,
-    :networkImages,
-    :platform,
     :pixelRatio,
     :safeArea,
-    :brightness,
     :textScale,
     :locale,
     :semantics,
-    :onProgress,
   ) = options;
   if (settle.isNegative) {
     throw ShutterException.usage('settle must not be negative ($settle).');
@@ -112,40 +185,58 @@ Future<StoredRun> shoot(
     ),
     _ => null,
   };
-  final imagePaths = {
-    for (final MapEntry(key: url, value: file) in networkImages.entries)
-      url: _networkImageFile(context, url, file),
-  };
-  final project = context.project();
-  requireFlutterTest(project);
-  final shellPath = _shell(context, project, shell);
-  final sdk = context.sdk();
-  final (paths, widget) = switch (subject) {
-    PreviewFiles(:final files) => (
-      [
-        for (final file in files)
-          _libFile(context, project, file, 'preview file'),
+  return (
+    safeArea: insets,
+    locale: codes,
+    viewport: viewport,
+    widgetSize: widgetSize,
+  );
+}
+
+/// The preview files [subject] names, or the widget it is, its imports
+/// resolved: each a file under `lib/` that must exist, relative to the
+/// working directory of [context]. [widgetSize] is the checked size of a
+/// widget expression.
+(List<String>, WidgetShot?) _resolve(
+  ShutterContext context,
+  Project project,
+  ShotSubject subject, {
+  required (double, double)? widgetSize,
+}) => switch (subject) {
+  PreviewFiles(:final files) => (
+    [
+      for (final file in files)
+        _libFile(context, project, file, 'preview file'),
+    ],
+    null,
+  ),
+  WidgetExpression(:final expression, :final imports, :final size) => (
+    const <String>[],
+    WidgetShot(
+      source: expression,
+      imports: [
+        'package:flutter/widgets.dart',
+        for (final import in imports)
+          import.startsWith('package:')
+              ? import
+              : project.packageUri(
+                  _libFile(context, project, import, 'import'),
+                ),
       ],
-      null,
+      size: widgetSize,
+      unbounded: size is UnboundedSize,
     ),
-    WidgetExpression(:final expression, :final imports, :final size) => (
-      const <String>[],
-      WidgetShot(
-        source: expression,
-        imports: [
-          'package:flutter/widgets.dart',
-          for (final import in imports)
-            import.startsWith('package:')
-                ? import
-                : project.packageUri(
-                    _libFile(context, project, import, 'import'),
-                  ),
-        ],
-        size: widgetSize,
-        unbounded: size is UnboundedSize,
-      ),
-    ),
-  };
+  ),
+};
+
+/// The libraries of the preview files at [paths], telling [onProgress]
+/// the scan started. Throws when a file holds no preview.
+Future<List<SourceLibrary>> _scan(
+  Project project,
+  FlutterSdk sdk,
+  List<String> paths,
+  void Function(ShotProgress event)? onProgress,
+) async {
   if (paths.isNotEmpty) {
     onProgress?.call(ScanStarted([...paths.map(project.relative)]));
   }
@@ -164,50 +255,7 @@ Future<StoredRun> shoot(
       );
     }
   }
-  // Hashed before rendering, so the record is the file that was shot.
-  final shellRecord = shellPath == null ? null : _record(project, shellPath);
-  final setup = RunSetup(
-    actions: [for (final action in actions) action.label],
-    screen: capture is ScreenCapture,
-    viewport: viewport,
-    keyboard: keyboard?.height,
-    keyboardTint: keyboard?.tint,
-    networkImages: {
-      for (final MapEntry(key: url, value: path) in imagePaths.entries)
-        url: _record(project, path),
-    },
-    semantics: semantics,
-    platform: platform,
-    pixelRatio: pixelRatio,
-    safeArea: insets,
-    brightness: brightness,
-    textScale: textScale,
-    locale: codes == null ? null : languageTag(codes),
-  );
-  final runDir = createTimestampDir(project.runsDir, context.clock());
-  final engine = context.engineFactory(sdk);
-  final shots = await engine.capture(
-    CaptureRequest(
-      project: project,
-      libraries: libraries,
-      runDir: runDir,
-      settleMs: settle.inMilliseconds,
-      widget: widget,
-      shell: shellPath,
-      setup: setup,
-      actions: actions,
-      networkImages: imagePaths,
-      locale: codes,
-      onProgress: onProgress,
-    ),
-  );
-  final manifest = RunManifest(
-    run: p.basename(runDir),
-    shots: [...shots]..sort(Shot.bySource),
-    shell: shellRecord,
-    setup: setup,
-  )..write(runDir);
-  return StoredRun(runDir, manifest);
+  return libraries;
 }
 
 /// Throws unless each action names its widget, and at most one is held,

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+The Dart library declares what a run is shot with, and what it returns, once; the commands do not change.
+
+* `shutter diff` given a run through a link followed by `..`, such as `runs/link/../<id>`, checked one directory for `manifest.json` and read another: a run missing from the second failed with a `FileSystemException` instead of exit 66, and a run only there was reported missing. It now normalises the path first, as for every other path argument.
+* `shot()` takes what the run is shot with as one `ShotSetup` (`shot(dir, subject, setup: ShotSetup(platform: ShotPlatform.ios))`), whose defaults are the ones `shutter shot` uses; `settle` and `onProgress` stay parameters of `shot()`. `ShotOptions` is gone.
+* `ShotFile(path, {sha256})` takes the path positionally; the shell and network images are given as `ShotFile`s, and a run records them with their hash.
+* `ShotSetup.actions` holds `ShotAction`s instead of their labels.
+* `ShotRun.setup` is what the run was shot with, as `diff()` returns for each run.
+* `ShotCapture.name` is the name `--capture`, `manifest.json`, and the reports give it.
+
 ## 1.5.1
 
 * Update README.

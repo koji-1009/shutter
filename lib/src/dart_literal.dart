@@ -8,3 +8,7 @@ String dartString(String value) {
       .replaceAll('\r', r'\r');
   return "'$escaped'";
 }
+
+/// [argb] as the Dart literal `0xAARRGGBB`.
+String colorLiteral(int argb) =>
+    '0x${argb.toRadixString(16).padLeft(8, '0').toUpperCase()}';

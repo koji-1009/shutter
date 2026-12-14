@@ -3,9 +3,8 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 
+import '../context.dart';
 import '../engine/design.dart';
-
-import 'context.dart';
 import 'io_sinks.dart';
 import 'shot_options.dart';
 

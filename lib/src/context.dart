@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../engine/engine.dart';
-import '../engine/flutter_test_engine.dart';
-import '../project/flutter_sdk.dart';
-import '../project/project.dart';
+import 'engine/engine.dart';
+import 'engine/flutter_test_engine.dart';
+import 'project/flutter_sdk.dart';
+import 'project/project.dart';
 
 /// Builds the engine for a located SDK.
 typedef EngineFactory = Engine Function(FlutterSdk sdk);

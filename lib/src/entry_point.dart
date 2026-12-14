@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
-import 'cli/context.dart';
 import 'cli/io_sinks.dart';
 import 'cli/runner.dart';
+import 'context.dart';
 import 'shutter_exception.dart';
 
 /// Process entrypoint. Wraps the [CommandRunner] in a guarded zone so

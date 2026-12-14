@@ -1,10 +1,10 @@
 import 'package:args/command_runner.dart';
 
 import '../api/shoot.dart';
-import '../reporters/format.dart';
+import '../context.dart';
+import '../numbers.dart';
 import '../reporters/shot_reporter.dart';
 import '../run/manifest.dart';
-import 'context.dart';
 import 'io_sinks.dart';
 import 'shot_options.dart';
 

@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
-import '../cli/context.dart';
+import '../context.dart';
 import '../engine/engine.dart';
 import '../engine/interaction.dart';
 import '../engine/progress.dart';
 import '../engine/widget_shot.dart';
+import '../numbers.dart';
 import '../project/flutter_sdk.dart';
 import '../project/project.dart';
-import '../reporters/format.dart';
 import '../run/locale_codes.dart';
 import '../run/manifest.dart';
 import '../run/run_store.dart';
@@ -18,7 +18,7 @@ import '../run/timestamp_id.dart';
 import '../scan/candidate.dart';
 import '../scan/scanner.dart';
 import '../shutter_exception.dart';
-import 'shot.dart';
+import 'shot_types.dart';
 
 /// What [shoot] shoots a subject with: the arguments of [shot] besides
 /// the project directory and the subject, as [shot] documents them.

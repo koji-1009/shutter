@@ -3,12 +3,10 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../numbers.dart';
+
 /// File name of a run's manifest.
 const manifestFileName = 'manifest.json';
-
-/// Integral doubles as ints (`200` rather than `200.0`).
-num jsonNumber(double value) =>
-    value == value.roundToDouble() ? value.toInt() : value;
 
 /// Outcome of one shot.
 enum ShotStatus { ok, error }
@@ -249,9 +247,6 @@ class const RunSetup({
 /// [argb] as `#AARRGGBB`.
 String colorHex(int argb) =>
     '#${argb.toRadixString(16).padLeft(8, '0').toUpperCase()}';
-
-/// [argb] as the Dart literal `0xAARRGGBB`.
-String colorLiteral(int argb) => '0x${colorHex(argb).substring(1)}';
 
 RecordedFile? _recordedFile(Object? json) => switch (json) {
   {'path': final String path, 'sha256': final String sha256} => (

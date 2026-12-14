@@ -1,7 +1,7 @@
 import 'package:args/command_runner.dart';
 
 import '../api/doctor.dart';
-import 'context.dart';
+import '../context.dart';
 import 'io_sinks.dart';
 import 'shot_options.dart';
 

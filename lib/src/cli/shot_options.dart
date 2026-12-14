@@ -1,7 +1,7 @@
 import 'package:args/args.dart';
 
 import '../api/shoot.dart';
-import '../api/shot.dart';
+import '../api/shot_types.dart';
 import '../engine/interaction.dart';
 import '../run/manifest.dart';
 import '../shutter_exception.dart';

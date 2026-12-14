@@ -3,8 +3,8 @@ import 'package:path/path.dart' as p;
 import '../diff/run_diff.dart';
 import '../run/manifest.dart';
 import '../run/run_store.dart';
-import 'diff.dart';
-import 'shot.dart';
+import 'diff_types.dart';
+import 'shot_types.dart';
 
 /// [run] as [shot] returns it.
 ShotRun shotRun(StoredRun run) => ShotRun(

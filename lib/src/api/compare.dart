@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
-import '../cli/context.dart';
+import '../context.dart';
 import '../dart_literal.dart';
 import '../diff/composite.dart';
 import '../diff/diff_engine.dart';
@@ -14,7 +14,7 @@ import '../project/project.dart';
 import '../run/run_store.dart';
 import '../run/timestamp_id.dart';
 import '../shutter_exception.dart';
-import 'diff.dart';
+import 'diff_types.dart';
 
 /// Compares the runs [before] and [after] as [diff] does, in the project
 /// at or above the working directory of [context]. Returns the

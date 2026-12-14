@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
-import 'package:shutter/src/cli/context.dart';
+import 'package:shutter/src/context.dart';
 import 'package:shutter/src/engine/engine.dart';
 import 'package:shutter/src/run/manifest.dart';
 

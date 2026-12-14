@@ -1,12 +1,14 @@
+/// @docImport 'shot.dart';
+library;
+
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../cli/context.dart';
+import '../context.dart';
 import '../project/flutter_sdk.dart';
 import '../project/project.dart';
 import '../shutter_exception.dart';
-import 'shot.dart';
 
 /// Oldest Flutter release with `package:flutter/widget_previews.dart` in
 /// the shape shutter generates code for.

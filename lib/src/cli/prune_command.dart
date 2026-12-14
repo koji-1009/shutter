@@ -1,9 +1,9 @@
 import 'package:args/command_runner.dart';
 
 import '../api/prune.dart';
+import '../context.dart';
 import '../reporters/prune_reporter.dart';
 import '../shutter_exception.dart';
-import 'context.dart';
 import 'io_sinks.dart';
 import 'shot_options.dart';
 

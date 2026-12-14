@@ -12,6 +12,7 @@ import '../engine/engine.dart';
 import '../engine/widget_shot.dart';
 import '../project/project.dart';
 import '../run/run_store.dart';
+import '../run/setup.dart';
 import '../run/timestamp_id.dart';
 import '../shutter_exception.dart';
 import 'diff_types.dart';
@@ -95,6 +96,8 @@ Future<(Map<(int, int), img.Image>, List<String>)> _titles(
   final engine = context.engineFactory(sdk);
   final titles = <(int, int), img.Image>{};
   final warnings = <String>[];
+  const setup = ShotSetup();
+  final ratio = setup.pixelRatio;
   for (final sheet in sheets) {
     final (room, fontBase) = sheet;
     // Its own directory, because the engine leaves the shot's PNG and its
@@ -108,20 +111,20 @@ Future<(Map<(int, int), img.Image>, List<String>)> _titles(
           project: project,
           libraries: const [],
           // The sheet is physical pixels and a shot is logical, at the
-          // harness's device pixel ratio of 2. The text is laid out in
-          // exactly the room it will be drawn into, at the size of that
-          // sheet's captions, so it is neither scaled nor re-wrapped
-          // afterwards; an unbounded height lets it take the lines it
-          // needs.
+          // setup's device pixel ratio. The text is laid out in exactly
+          // the room it will be drawn into, at the size of that sheet's
+          // captions, so it is neither scaled nor re-wrapped afterwards;
+          // an unbounded height lets it take the lines it needs.
           widget: WidgetShot(
             source:
                 'Text(${dartString(text)}, style: TextStyle('
-                'fontSize: ${fontBase / 2}, color: Color(0xFF000000)))',
+                'fontSize: ${fontBase / ratio}, color: Color(0xFF000000)))',
             imports: const ['package:flutter/widgets.dart'],
-            size: (room / 2, double.infinity),
+            size: (room / ratio, double.infinity),
           ),
           runDir: scratch,
           settleMs: 0,
+          setup: setup,
         ),
       );
       final png = switch (shots) {

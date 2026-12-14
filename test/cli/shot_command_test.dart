@@ -3,9 +3,12 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
-import 'package:shutter/src/engine/interaction.dart';
 import 'package:shutter/src/engine/widget_shot.dart';
+import 'package:shutter/src/run/interaction.dart';
+import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/setup.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -16,14 +19,14 @@ void main() {
   test('writes the run manifest in source order; exit 0 when all ok', () async {
     final root = createProject();
     final engine = FakeEngine(const [
-      Shot(
+      ShotResult(
         id: 'b.0',
         status: ShotStatus.ok,
         name: 'b',
         file: 'lib/b.dart',
         png: 'b.0.png',
       ),
-      Shot(
+      ShotResult(
         id: 'a.0',
         status: ShotStatus.ok,
         name: 'a',
@@ -46,9 +49,9 @@ void main() {
       'runs',
       '20260918T101530Z',
     );
-    final manifest = RunManifest.read(runDir);
-    expect(manifest.run, '20260918T101530Z');
-    expect(manifest.shots.map((s) => s.id), ['a.0', 'b.0']);
+    final run = readRun(runDir);
+    expect(run.id, '20260918T101530Z');
+    expect(run.shots.map((s) => s.id), ['a.0', 'b.0']);
     expect(engine.requests.single.settleMs, 120);
     expect(
       File(p.join(root, '.gitignore')).existsSync(),
@@ -61,7 +64,7 @@ void main() {
   test('exit 2 when a shot errored; --settle defaults to 300', () async {
     final root = createProject();
     final engine = FakeEngine(const [
-      Shot(id: 'a.0', status: ShotStatus.error, name: 'a', error: 'boom'),
+      ShotResult(id: 'a.0', status: ShotStatus.error, name: 'a', error: 'boom'),
     ]);
     final result = await runCli([
       'shot',
@@ -215,7 +218,7 @@ void main() {
       },
     );
     // The shell the engine is asked to use, as the manifest records it.
-    Future<ShellFile?> shoot(List<String> args) async {
+    Future<ShotFile?> shoot(List<String> args) async {
       final engine = FakeEngine(const []);
       final result = await runCli([
         'shot',
@@ -225,19 +228,25 @@ void main() {
       ], fakeContext(root, engine: engine));
       expect(result.exitCode, 0, reason: result.stderr);
       final run = (loadYaml(result.stdout) as YamlMap)['run'] as String;
-      final shell = RunManifest.read(run).setup.shell;
+      final shell = readRun(run).setup.shell;
       expect(engine.requests.single.setup.shell, shell);
       return shell;
     }
 
-    expect(await shoot(['--shell', '.dart_tool/shutter/shell.dart']), (
-      path: '.dart_tool/shutter/shell.dart',
-      sha256: sha256.convert(utf8.encode('// cached')).toString(),
-    ));
-    expect(await shoot([]), (
-      path: 'lib/preview/shell.dart',
-      sha256: sha256.convert(utf8.encode('// project')).toString(),
-    ));
+    expect(
+      await shoot(['--shell', '.dart_tool/shutter/shell.dart']),
+      ShotFile(
+        '.dart_tool/shutter/shell.dart',
+        sha256: sha256.convert(utf8.encode('// cached')).toString(),
+      ),
+    );
+    expect(
+      await shoot([]),
+      ShotFile(
+        'lib/preview/shell.dart',
+        sha256: sha256.convert(utf8.encode('// project')).toString(),
+      ),
+    );
     final outside = p.join(tempDir(), 'shell.dart');
     File(outside).writeAsStringSync('');
     expect((await shoot(['--shell', outside]))?.path, outside);
@@ -301,10 +310,10 @@ void main() {
     expect(asked.locale, 'ja-JP');
     expect(asked.platform, ShotPlatform.ios);
     expect(asked.pixelRatio, 2.625);
-    expect(asked.safeArea, (59.0, 34.5));
+    expect(asked.safeArea, const SafeAreaInsets(top: 59, bottom: 34.5));
     expect(
       [
-        for (final action in request.actions)
+        for (final action in asked.actions)
           (action.kind, action.target.by, action.target.value, action.text),
       ],
       [
@@ -315,9 +324,8 @@ void main() {
         (ActionKind.press, TargetKind.key, 'save', null),
       ],
     );
-    expect((asked.screen, asked.viewport), (true, (390.0, 844.0)));
-    expect(asked.keyboard, 336.5);
-    expect(asked.keyboardTint, 0xFF9E9E9E);
+    expect(asked.capture, const ScreenCapture(viewport: LogicalSize(390, 844)));
+    expect(asked.keyboard, const Keyboard(336.5, tint: 0xFF9E9E9E));
     final report = loadYaml(result.stdout) as YamlMap;
     const labels = [
       'tap text:Open, then close',
@@ -336,21 +344,11 @@ void main() {
     expect(report['safe_area'], [59, 34.5]);
     expect((report['brightness'], report['text_scale']), ('dark', 1.3));
     expect(report['locale'], 'ja-JP');
-    final manifest = RunManifest.read(report['run'] as String);
-    final setup = manifest.setup;
-    expect(setup.actions, labels);
-    expect((setup.screen, setup.viewport), (true, (390.0, 844.0)));
-    expect(setup.keyboard, 336.5);
-    expect(setup.keyboardTint, 0xFF9E9E9E);
-    expect(setup.platform, ShotPlatform.ios);
-    expect(setup.pixelRatio, 2.625);
-    expect(setup.safeArea, (59.0, 34.5));
-    expect((setup.brightness, setup.textScale), (ShotBrightness.dark, 1.3));
-    expect(setup.locale, 'ja-JP');
+    expect(readRun(report['run'] as String).setup, asked);
 
-    for (final (flag, kind) in [
-      ('--hover', ActionKind.hover),
-      ('--focus', ActionKind.focus),
+    for (final (flag, action) in const [
+      ('--hover', ShotAction.hover(ShotTarget.type('TextField'))),
+      ('--focus', ShotAction.focus(ShotTarget.type('TextField'))),
     ]) {
       final held = FakeEngine(const []);
       await runCli([
@@ -360,17 +358,8 @@ void main() {
         flag,
         'type:TextField',
       ], fakeContext(root, engine: held));
-      final request = held.requests.single;
-      final setup = request.setup;
-      expect(request.actions.single.kind, kind);
-      expect((setup.screen, setup.viewport), (false, null));
-      expect(setup.keyboard, isNull);
-      expect(setup.keyboardTint, isNull);
-      expect(setup.platform, ShotPlatform.android);
-      expect(setup.pixelRatio, defaultPixelRatio);
-      expect(setup.safeArea, isNull);
-      expect((setup.brightness, setup.textScale), (ShotBrightness.light, 1));
-      expect(setup.locale, isNull);
+      // The options' defaults are the setup's.
+      expect(held.requests.single.setup, ShotSetup(actions: [action]));
     }
   });
 
@@ -393,19 +382,17 @@ void main() {
     // The URL ends at the last `=`: its query keeps its own.
     final a = sha256.convert('a'.codeUnits).toString();
     final b = sha256.convert('b'.codeUnits).toString();
-    expect(engine.requests.single.setup.networkImages, {
-      'https://example.com/a.png': (path: 'test/images/a.png', sha256: a),
-      'http://example.com/b?w=2': (path: 'test/images/b.png', sha256: b),
-    });
+    final served = {
+      'https://example.com/a.png': ShotFile('test/images/a.png', sha256: a),
+      'http://example.com/b?w=2': ShotFile('test/images/b.png', sha256: b),
+    };
+    expect(engine.requests.single.setup.networkImages, served);
     final report = loadYaml(result.stdout) as YamlMap;
     expect(report['network_images'], {
       'https://example.com/a.png': {'path': 'test/images/a.png', 'sha256': a},
       'http://example.com/b?w=2': {'path': 'test/images/b.png', 'sha256': b},
     });
-    expect(RunManifest.read(report['run'] as String).setup.networkImages, {
-      'https://example.com/a.png': (path: 'test/images/a.png', sha256: a),
-      'http://example.com/b?w=2': (path: 'test/images/b.png', sha256: b),
-    });
+    expect(readRun(report['run'] as String).setup.networkImages, served);
   });
 
   test('semantics: the shot options, the semantics tree asked of the engine, '
@@ -426,11 +413,12 @@ void main() {
     expect(result.exitCode, 0, reason: result.stderr);
     final request = engine.requests.single;
     expect(request.setup.semantics, isTrue);
-    expect(request.actions.single.label, 'tap text:Open');
-    expect((request.setup.screen, request.setup.keyboard), (true, 336.0));
+    expect(request.setup.actions.single.label, 'tap text:Open');
+    expect(request.setup.capture, const ScreenCapture());
+    expect(request.setup.keyboard, const Keyboard(336));
     final report = loadYaml(result.stdout) as YamlMap;
     expect(report['image'], 'semantics');
-    expect(RunManifest.read(report['run'] as String).setup.semantics, isTrue);
+    expect(readRun(report['run'] as String).setup.semantics, isTrue);
 
     final shot = FakeEngine(const []);
     final painted = await runCli([
@@ -652,7 +640,7 @@ void main() {
       '--keyboard-tint',
       '809e9e9e',
     ], fakeContext(createProject(), engine: translucent));
-    expect(translucent.requests.single.setup.keyboardTint, 0x809E9E9E);
+    expect(translucent.requests.single.setup.keyboard?.tint, 0x809E9E9E);
     final noKeyboard = await run([
       '--widget',
       'x',

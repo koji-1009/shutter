@@ -12,19 +12,18 @@ import '../engine/engine.dart';
 import '../engine/widget_shot.dart';
 import '../project/project.dart';
 import '../run/run_store.dart';
+import '../run/setup.dart';
+import '../run/shot_run.dart';
 import '../run/timestamp_id.dart';
 import '../shutter_exception.dart';
 import 'diff_types.dart';
 
 /// Compares the runs [before] and [after] as [diff] does, in the project
-/// at or above the working directory of [context]. Returns the
-/// comparison; the directory the images went into, when [images] or
-/// [composite] asked for any; and why the title is missing from, or does
-/// not fit, some sheets. Throws a [ShutterException] when a run is not
-/// found, or a title is asked for and there is no Flutter SDK to draw it.
-/// `shutter diff` reports the comparison; [diff] returns it as a
-/// [ShotDiff].
-Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
+/// at or above the working directory of [context]. Throws a
+/// [ShutterException] when a run is not found, or a title is asked for
+/// and there is no Flutter SDK to draw it. `shutter diff` reports the
+/// comparison; [diff] returns it.
+Future<ShotDiff> compare(
   ShutterContext context,
   String before,
   String after, {
@@ -54,15 +53,15 @@ Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
     ),
     _ => (const <(int, int), img.Image>{}, const <String>[]),
   };
-  final diff = diffRuns(
+  return diffRuns(
     beforeRun,
     afterRun,
     dir: dir,
     images: images,
     composite: composite?.direction,
     titles: titles,
+    warnings: warnings,
   );
-  return (diff: diff, dir: dir, warnings: warnings);
 }
 
 /// Renders [text] once for every size of sheet the diff of [runs] will
@@ -77,8 +76,8 @@ Future<({RunDiff diff, String? dir, List<String> warnings})> compare(
 Future<(Map<(int, int), img.Image>, List<String>)> _titles(
   ShutterContext context,
   Project project,
-  StoredRun before,
-  StoredRun after,
+  ShotRun before,
+  ShotRun after,
   String text, {
   required CompositeDirection direction,
   required String dir,
@@ -95,6 +94,8 @@ Future<(Map<(int, int), img.Image>, List<String>)> _titles(
   final engine = context.engineFactory(sdk);
   final titles = <(int, int), img.Image>{};
   final warnings = <String>[];
+  const setup = ShotSetup();
+  final ratio = setup.pixelRatio;
   for (final sheet in sheets) {
     final (room, fontBase) = sheet;
     // Its own directory, because the engine leaves the shot's PNG and its
@@ -108,25 +109,25 @@ Future<(Map<(int, int), img.Image>, List<String>)> _titles(
           project: project,
           libraries: const [],
           // The sheet is physical pixels and a shot is logical, at the
-          // harness's device pixel ratio of 2. The text is laid out in
-          // exactly the room it will be drawn into, at the size of that
-          // sheet's captions, so it is neither scaled nor re-wrapped
-          // afterwards; an unbounded height lets it take the lines it
-          // needs.
+          // setup's device pixel ratio. The text is laid out in exactly
+          // the room it will be drawn into, at the size of that sheet's
+          // captions, so it is neither scaled nor re-wrapped afterwards;
+          // an unbounded height lets it take the lines it needs.
           widget: WidgetShot(
             source:
                 'Text(${dartString(text)}, style: TextStyle('
-                'fontSize: ${fontBase / 2}, color: Color(0xFF000000)))',
+                'fontSize: ${fontBase / ratio}, color: Color(0xFF000000)))',
             imports: const ['package:flutter/widgets.dart'],
-            size: (room / 2, double.infinity),
+            size: (room / ratio, double.infinity),
           ),
           runDir: scratch,
           settleMs: 0,
+          setup: setup,
         ),
       );
       final png = switch (shots) {
-        [final shot, ...] when shot.png != null => img.decodePng(
-          File(p.join(scratch, shot.png!)).readAsBytesSync(),
+        [ShotResult(png: final png?), ...] => img.decodePng(
+          File(png).readAsBytesSync(),
         ),
         _ => null,
       };

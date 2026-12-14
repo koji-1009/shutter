@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/project/project.dart';
-import 'package:shutter/src/run/manifest.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -12,11 +9,10 @@ import 'fakes.dart';
 void main() {
   test('prune --keep prints the runs it removed and kept', () async {
     final root = createProject();
-    final runs = Project.load(root).runsDir;
+    final project = Project.load(root);
+    final runs = project.runsDir;
     for (final id in ['20260918T101530Z', '20260918T101531Z']) {
-      final dir = p.join(runs, id);
-      Directory(dir).createSync(recursive: true);
-      RunManifest(run: id, shots: const []).write(dir);
+      addRun(project, id);
     }
     final result = await runCli(['prune', '--keep', '1'], fakeContext(root));
     expect(result.exitCode, 0, reason: result.stderr);

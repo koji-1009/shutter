@@ -5,59 +5,47 @@ import 'package:path/path.dart' as p;
 
 import '../context.dart';
 import '../engine/engine.dart';
-import '../engine/interaction.dart';
 import '../engine/progress.dart';
 import '../engine/widget_shot.dart';
 import '../numbers.dart';
 import '../project/flutter_sdk.dart';
 import '../project/project.dart';
+import '../run/interaction.dart';
 import '../run/locale_codes.dart';
+import '../run/logical_size.dart';
 import '../run/manifest.dart';
-import '../run/run_store.dart';
+import '../run/setup.dart';
+import '../run/shot_run.dart';
 import '../run/timestamp_id.dart';
 import '../scan/candidate.dart';
 import '../scan/scanner.dart';
 import '../shutter_exception.dart';
 import 'shot_types.dart';
 
-/// What [shoot] shoots a subject with: the arguments of [shot] besides
-/// the project directory and the subject, as [shot] documents them.
-class const ShotOptions({
-  final Duration settle = const Duration(milliseconds: 300),
-  final String? shell,
-  final List<ShotAction> actions = const [],
-  final ShotCapture capture = const PreviewCapture(),
-  final Keyboard? keyboard,
-  final Map<String, String> networkImages = const {},
-  final ShotPlatform platform = ShotPlatform.android,
-  final double pixelRatio = defaultPixelRatio,
-  final SafeAreaInsets? safeArea,
-  final ShotBrightness brightness = ShotBrightness.light,
-  final double textScale = 1,
-  final String? locale,
-  final bool semantics = false,
-  final void Function(ShotProgress event)? onProgress,
-});
+/// How long a run waits for each preview to settle unless told
+/// otherwise.
+const defaultSettle = Duration(milliseconds: 300);
 
-/// Shoots [subject] with [options] as [shot] does, in the project at or
+/// Shoots [subject] with [setup] as [shot] does, in the project at or
 /// above the working directory of [context], which relative paths are
 /// relative to. Returns the new run, its manifest written. Throws a
 /// [ShutterException], leaving the project as it was, when the run cannot
-/// be shot. `shutter shot` reports the run; [shot] returns it as a
-/// [ShotRun].
-Future<StoredRun> shoot(
+/// be shot. `shutter shot` reports the run; [shot] returns it.
+Future<ShotRun> shoot(
   ShutterContext context,
-  ShotSubject subject, [
-  ShotOptions options = const ShotOptions(),
-]) async {
-  final checked = _check(subject, options);
+  ShotSubject subject, {
+  ShotSetup setup = const ShotSetup(),
+  Duration settle = defaultSettle,
+  void Function(ShotProgress event)? onProgress,
+}) async {
+  final checked = _check(subject, setup, settle);
   final imagePaths = {
-    for (final MapEntry(key: url, value: file) in options.networkImages.entries)
-      url: _networkImageFile(context, url, file),
+    for (final MapEntry(key: url, value: file) in setup.networkImages.entries)
+      url: _networkImageFile(context, url, file.path),
   };
   final project = context.project();
   requireFlutterTest(project);
-  final shellPath = _shell(context, project, options.shell);
+  final shellPath = _shell(context, project, setup.shell?.path);
   final sdk = context.sdk();
   final (paths, widget) = _resolve(
     context,
@@ -65,25 +53,23 @@ Future<StoredRun> shoot(
     subject,
     widgetSize: checked.widgetSize,
   );
-  final libraries = await _scan(project, sdk, paths, options.onProgress);
+  final libraries = await _scan(project, sdk, paths, onProgress);
   // Hashed before rendering, so the record is the file that was shot.
-  final setup = RunSetup(
+  final recorded = ShotSetup(
     shell: shellPath == null ? null : _record(project, shellPath),
-    actions: [for (final action in options.actions) action.label],
-    screen: options.capture is ScreenCapture,
-    viewport: checked.viewport,
-    keyboard: options.keyboard?.height,
-    keyboardTint: options.keyboard?.tint,
+    actions: setup.actions,
+    capture: setup.capture,
+    keyboard: setup.keyboard,
     networkImages: {
       for (final MapEntry(key: url, value: path) in imagePaths.entries)
         url: _record(project, path),
     },
-    semantics: options.semantics,
-    platform: options.platform,
-    pixelRatio: options.pixelRatio,
-    safeArea: checked.safeArea,
-    brightness: options.brightness,
-    textScale: options.textScale,
+    semantics: setup.semantics,
+    platform: setup.platform,
+    pixelRatio: setup.pixelRatio,
+    safeArea: setup.safeArea,
+    brightness: setup.brightness,
+    textScale: setup.textScale,
     locale: checked.locale,
   );
   final runDir = createTimestampDir(project.runsDir, context.clock());
@@ -93,35 +79,32 @@ Future<StoredRun> shoot(
       project: project,
       libraries: libraries,
       runDir: runDir,
-      settleMs: options.settle.inMilliseconds,
+      settleMs: settle.inMilliseconds,
       widget: widget,
-      setup: setup,
-      actions: options.actions,
-      onProgress: options.onProgress,
+      setup: recorded,
+      onProgress: onProgress,
     ),
   );
-  final manifest = RunManifest(
-    run: p.basename(runDir),
-    shots: [...shots]..sort(Shot.bySource),
-    setup: setup,
-  )..write(runDir);
-  return StoredRun(runDir, manifest);
+  final run = ShotRun(
+    id: p.basename(runDir),
+    dir: runDir,
+    shots: [...shots]..sort(bySource),
+    setup: recorded,
+  );
+  writeRun(run);
+  return run;
 }
 
-/// [subject] and [options] checked on their own, before anything is
-/// read: the safe area insets, the locale's language tag, the viewport,
-/// and the widget's size, in the form the engine takes them. Throws a
-/// usage error for a value out of range, or values that do not go
-/// together.
-({
-  (double, double)? safeArea,
-  String? locale,
-  (double, double)? viewport,
-  (double, double)? widgetSize,
-})
-_check(ShotSubject subject, ShotOptions options) {
-  final ShotOptions(
-    :settle,
+/// [subject], [setup], and [settle] checked on their own, before
+/// anything is read: the locale's language tag, and the widget's size
+/// in the form the engine takes it. Throws a usage error for a value out
+/// of range, or values that do not go together.
+({String? locale, (double, double)? widgetSize}) _check(
+  ShotSubject subject,
+  ShotSetup setup,
+  Duration settle,
+) {
+  final ShotSetup(
     :actions,
     :capture,
     :keyboard,
@@ -130,7 +113,7 @@ _check(ShotSubject subject, ShotOptions options) {
     :textScale,
     :locale,
     :semantics,
-  ) = options;
+  ) = setup;
   if (settle.isNegative) {
     throw ShutterException.usage('settle must not be negative ($settle).');
   }
@@ -139,15 +122,12 @@ _check(ShotSubject subject, ShotOptions options) {
       'pixel ratio must be > 0 and finite (got ${formatNumber(pixelRatio)}).',
     );
   }
-  final insets = switch (safeArea) {
-    SafeAreaInsets(:final top, :final bottom)
-        when top >= 0 && bottom >= 0 && top.isFinite && bottom.isFinite =>
-      (top, bottom),
-    final safeArea? => throw ShutterException.usage(
+  if (safeArea case SafeAreaInsets(:final top, :final bottom)
+      when !(top >= 0 && bottom >= 0 && top.isFinite && bottom.isFinite)) {
+    throw ShutterException.usage(
       'safe area insets must be logical sizes ≥ 0 (got $safeArea).',
-    ),
-    null => null,
-  };
+    );
+  }
   if (!(textScale > 0 && textScale.isFinite)) {
     throw ShutterException.usage(
       'text scale must be > 0 and finite (got ${formatNumber(textScale)}).',
@@ -155,10 +135,9 @@ _check(ShotSubject subject, ShotOptions options) {
   }
   final tag = locale == null ? null : languageTag(localeCodes(locale));
   _checkActions(actions);
-  final viewport = switch (capture) {
-    ScreenCapture(:final viewport?) => _size(viewport, 'viewport'),
-    _ => null,
-  };
+  if (capture case ScreenCapture(:final viewport?)) {
+    _size(viewport, 'viewport');
+  }
   if (keyboard != null) _checkKeyboard(keyboard, semantics: semantics);
   final widgetSize = switch (subject) {
     PreviewFiles(:final files) when files.isEmpty =>
@@ -179,12 +158,7 @@ _check(ShotSubject subject, ShotOptions options) {
     ),
     _ => null,
   };
-  return (
-    safeArea: insets,
-    locale: tag,
-    viewport: viewport,
-    widgetSize: widgetSize,
-  );
+  return (locale: tag, widgetSize: widgetSize);
 }
 
 /// The preview files [subject] names, or the widget it is, its imports
@@ -358,7 +332,7 @@ String _libFile(
 }
 
 /// The manifest record of the file at [path], such as the shell file.
-RecordedFile _record(Project project, String path) => (
-  path: project.shown(path),
+ShotFile _record(Project project, String path) => ShotFile(
+  project.shown(path),
   sha256: sha256.convert(File(path).readAsBytesSync()).toString(),
 );

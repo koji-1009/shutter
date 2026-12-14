@@ -7,7 +7,9 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
+import 'package:shutter/src/run/logical_size.dart';
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -58,9 +60,7 @@ Widget tall() => const ColoredBox(
       'lib/preview/templated_preview.dart',
     ]);
     expect(result.exitCode, 0, reason: result.stdout + result.stderr);
-    final shots = {
-      for (final s in RunManifest.read(lastRun(root)).shots) s.name: s,
-    };
+    final shots = {for (final s in readRun(lastRun(root)).shots) s.name: s};
     expect(shots.keys, {
       'Settings / dark',
       'Button',
@@ -68,19 +68,17 @@ Widget tall() => const ColoredBox(
       'Column / own height',
       'Taller than the viewport',
     });
-    expect(shots['Settings / dark']!.size, (390.0, 844.0));
+    expect(shots['Settings / dark']!.size, const LogicalSize(390, 844));
     expect(shots['Settings / dark']!.brightness, 'dark');
-    expect(shots['Button']!.size, (200.0, 56.0));
+    expect(shots['Button']!.size, const LogicalSize(200, 56));
     // An infinite height (a dart:core name in the annotation) is the
     // preview's own, as in a scrolling list: a Column does not stretch to
     // the viewport, and a taller preview is painted to its bottom.
-    expect(shots['Button / own height']!.size, (200.0, 52.0));
-    expect(shots['Column / own height']!.size, (200.0, 40.0));
+    expect(shots['Button / own height']!.size, const LogicalSize(200, 52));
+    expect(shots['Column / own height']!.size, const LogicalSize(200, 40));
     final tall = shots['Taller than the viewport']!;
-    expect(tall.size, (200.0, 900.0));
-    final image = img.decodePng(
-      File(p.join(lastRun(root), tall.png!)).readAsBytesSync(),
-    )!;
+    expect(tall.size, const LogicalSize(200, 900));
+    final image = img.decodePng(File(tall.png!).readAsBytesSync())!;
     expect((image.width, image.height), (400, 1800));
     final bottom = image.getPixel(200, 1799);
     expect((bottom.r, bottom.g, bottom.b, bottom.a), (0, 0, 255, 255));
@@ -117,9 +115,7 @@ Widget plainTile() => const ListTile(title: Text('x'));
       'lib/preview/plain_preview.dart',
     ]);
     expect(result.exitCode, 2, reason: result.stdout + result.stderr);
-    final shots = {
-      for (final s in RunManifest.read(lastRun(root)).shots) s.name: s,
-    };
+    final shots = {for (final s in readRun(lastRun(root)).shots) s.name: s};
     expect(shots['Plain / text']!.status, ShotStatus.ok);
     expect(shots['Plain / list tile']!.error, contains('No Material widget'));
   });
@@ -155,7 +151,7 @@ Widget tile() => const ListTile(title: Text('x'));
         'lib/preview/tile_preview.dart',
       ]);
       expect(result.exitCode, 2, reason: result.stdout + result.stderr);
-      final manifest = RunManifest.read(lastRun(root));
+      final manifest = readRun(lastRun(root));
       expect(manifest.shots.single.error, contains('No Material widget'));
       expect(manifest.setup.shell?.path, '.dart_tool/shutter/shell.dart');
     },
@@ -233,10 +229,8 @@ Widget shown() => Builder(
       });
       // Colored pixels: the emoji font drew the glyphs; the test font's
       // boxes are in the black title color.
-      int colored(String run, Shot shot) {
-        final image = img.decodePng(
-          File(p.join(run, shot.png!)).readAsBytesSync(),
-        )!;
+      int colored(ShotResult shot) {
+        final image = img.decodePng(File(shot.png!).readAsBytesSync())!;
         var count = 0;
         for (final pixel in image) {
           final channels = [pixel.r, pixel.g, pixel.b];
@@ -245,14 +239,14 @@ Widget shown() => Builder(
         return count;
       }
 
-      final (run, shots) = await shootIn(root, [
+      final (_, shots) = await shootIn(root, [
         'lib/preview/dialog_preview.dart',
       ]);
       for (final name in ['Dialog', 'Package font', 'Built in layout']) {
         expect(shots[name]!.status, ShotStatus.ok, reason: name);
-        expect(colored(run, shots[name]!), greaterThan(0), reason: name);
+        expect(colored(shots[name]!), greaterThan(0), reason: name);
       }
-      final (screenRun, screenShots) = await shootIn(root, [
+      final (_, screenShots) = await shootIn(root, [
         'lib/preview/show_preview.dart',
         '--tap',
         'text:open',
@@ -260,7 +254,7 @@ Widget shown() => Builder(
         'screen',
       ]);
       expect(screenShots['Shown']!.status, ShotStatus.ok);
-      expect(colored(screenRun, screenShots['Shown']!), greaterThan(0));
+      expect(colored(screenShots['Shown']!), greaterThan(0));
     },
   );
 
@@ -288,9 +282,9 @@ Widget parentStyle() => Text.rich(
 );
 ''',
     });
-    final (run, shots) = await shootIn(root, ['lib/preview/span_preview.dart']);
+    final (_, shots) = await shootIn(root, ['lib/preview/span_preview.dart']);
     Digest png(String name) =>
-        sha256.convert(File(p.join(run, shots[name]!.png!)).readAsBytesSync());
+        sha256.convert(File(shots[name]!.png!).readAsBytesSync());
     expect(shots['Own style']!.status, ShotStatus.ok);
     expect(png('Own style'), png('Parent style'));
   });
@@ -320,12 +314,11 @@ Widget parentStyle() => Text.rich(
             ],
         ].join('\n'),
       });
-      final (run, shots) = await shootIn(root, [
+      final (_, shots) = await shootIn(root, [
         'lib/preview/scripts_preview.dart',
       ]);
-      Digest png(String name) => sha256.convert(
-        File(p.join(run, shots[name]!.png!)).readAsBytesSync(),
-      );
+      Digest png(String name) =>
+          sha256.convert(File(shots[name]!.png!).readAsBytesSync());
       final boxes = [
         for (final script in scripts.keys)
           if (png('$script 1') == png('$script 2')) script,
@@ -350,6 +343,6 @@ Widget parentStyle() => Text.rich(
     ]);
     // A material_ui button needs material_ui's Material above it.
     expect(result.exitCode, 0, reason: result.stdout + result.stderr);
-    expect(RunManifest.read(lastRun(root)).shots.single.status, ShotStatus.ok);
+    expect(readRun(lastRun(root)).shots.single.status, ShotStatus.ok);
   });
 }

@@ -1,7 +1,8 @@
 @Tags(['e2e'])
 library;
 
-import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/logical_size.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -14,7 +15,7 @@ void main() {
   test('actions change the shot; a target that matches none or two is an '
       'error', () async {
     final root = await shared();
-    Future<(String, Map<String, Shot>)> shoot(List<String> args) =>
+    Future<(String, Map<String, ShotResult>)> shoot(List<String> args) =>
         shootIn(root, args);
     writeFiles(root, {
       'lib/preview/button_state_preview.dart': '''
@@ -53,7 +54,7 @@ Widget twoButtons() => Row(
       final (run, shots) = await shoot([buttons, ...action]);
       final button = shots['State / button']!;
       expect(button.status, ShotStatus.ok, reason: '$action ${button.error}');
-      expect(button.size, (200.0, 80.0));
+      expect(button.size, const LogicalSize(200, 80));
       final two = shots['State / two buttons']!;
       expect(two.error, twoError);
       expect(two.png, isNull);
@@ -73,7 +74,7 @@ Widget twoButtons() => Row(
 
   test('taps run in order: the second finds what the first expanded', () async {
     final root = await shared();
-    Future<(String, Map<String, Shot>)> shoot(List<String> args) =>
+    Future<(String, Map<String, ShotResult>)> shoot(List<String> args) =>
         shootIn(root, args);
     writeFiles(root, {
       'lib/preview/tile_state_preview.dart': '''
@@ -131,7 +132,7 @@ class _AgreeState extends State<_Agree> {
   test('a target the actions cannot reach is an error; a pushed page covers '
       'the preview', () async {
     final root = await shared();
-    Future<(String, Map<String, Shot>)> shoot(List<String> args) =>
+    Future<(String, Map<String, ShotResult>)> shoot(List<String> args) =>
         shootIn(root, args);
     writeFiles(root, {
       'lib/preview/route_preview.dart': routePreview,
@@ -179,7 +180,7 @@ Widget plain() => const Text('Plain');
 
   test('--enter types into a field, in order with the taps', () async {
     final root = await shared();
-    Future<(String, Map<String, Shot>)> shoot(List<String> args) =>
+    Future<(String, Map<String, ShotResult>)> shoot(List<String> args) =>
         shootIn(root, args);
     writeFiles(root, {
       'lib/preview/form_preview.dart': '''
@@ -257,7 +258,7 @@ class _GreetingState extends State<_Greeting> {
 
   test('--enter names a field without a key by its label', () async {
     final root = await shared();
-    Future<(String, Map<String, Shot>)> shoot(List<String> args) =>
+    Future<(String, Map<String, ShotResult>)> shoot(List<String> args) =>
         shootIn(root, args);
     // The example's LoginForm, as the app has it.
     const login = [

@@ -1,9 +1,9 @@
 import '../context.dart';
+import '../diff/run_diff.dart';
+import '../run/shot_run.dart';
 import '../shutter_exception.dart';
 import 'compare.dart';
 import 'diff_types.dart';
-import 'results.dart';
-import 'shot_types.dart';
 
 /// Compares two runs of the Flutter project at or above [projectDir]
 /// pixel by pixel, by shot id, as `shutter diff` does. [before] and
@@ -31,4 +31,4 @@ Future<ShotDiff> diff(
   after,
   images: images,
   composite: composite,
-).then(shotDiff);
+);

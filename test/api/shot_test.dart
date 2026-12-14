@@ -2,10 +2,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:shutter/shutter.dart';
-import 'package:shutter/src/api/results.dart' show shotRun;
 import 'package:shutter/src/api/shoot.dart';
+import 'package:shutter/src/run/interaction.dart' show parseAction;
 import 'package:shutter/src/run/manifest.dart';
-import 'package:shutter/src/run/run_store.dart';
 import 'package:test/test.dart';
 
 import '../cli/fakes.dart';
@@ -23,7 +22,7 @@ void main() {
         files: {'test/images/a.png': 'a', 'lib/ui/b.dart': ''},
       );
       final engine = FakeEngine(const [
-        Shot(
+        ShotResult(
           id: 'b.0',
           status: ShotStatus.error,
           name: 'b',
@@ -32,27 +31,26 @@ void main() {
           error: 'boom',
           at: 'lib/ui/b.dart:9:3',
         ),
-        Shot(
+        ShotResult(
           id: 'a.0',
           status: ShotStatus.ok,
           name: 'a',
           file: 'lib/a.dart',
           line: 2,
-          size: (390, 844.5),
+          size: LogicalSize(390, 844.5),
           brightness: 'dark',
           textScaleFactor: 2,
           png: 'a.0.png',
         ),
       ]);
-      final stored = await shoot(
+      final run = await shoot(
         fakeContext(root, engine: engine),
         const WidgetExpression(
           'B()',
           imports: ['lib/ui/b.dart', 'package:flutter/material.dart'],
           size: LogicalSize(200, 56.5),
         ),
-        const ShotOptions(
-          settle: Duration(milliseconds: 700),
+        setup: const ShotSetup(
           actions: [
             ShotAction.tap(ShotTarget.text('Open')),
             ShotAction.enter(ShotTarget.label('Email'), 'a@example.com'),
@@ -60,7 +58,9 @@ void main() {
           ],
           capture: ScreenCapture(viewport: LogicalSize(390, 844)),
           keyboard: Keyboard(336, tint: 0xFF9E9E9E),
-          networkImages: {'https://example.com/a.png': 'test/images/a.png'},
+          networkImages: {
+            'https://example.com/a.png': ShotFile('test/images/a.png'),
+          },
           platform: ShotPlatform.ios,
           pixelRatio: 3,
           safeArea: SafeAreaInsets(top: 59, bottom: 34),
@@ -68,9 +68,10 @@ void main() {
           textScale: 1.3,
           locale: 'zh_hant_tw',
         ),
+        settle: const Duration(milliseconds: 700),
       );
-      final run = shotRun(stored);
       final dir = p.join(root, '.dart_tool', 'shutter', 'runs', run.id);
+      final asked = engine.requests.single.setup;
       expect(
         run,
         ShotRun(
@@ -98,6 +99,7 @@ void main() {
               at: 'lib/ui/b.dart:9:3',
             ),
           ],
+          setup: asked,
         ),
       );
       expect(run.hasErrors, isTrue);
@@ -115,27 +117,29 @@ void main() {
         ((200.0, 56.5), false),
       );
       expect(request.settleMs, 700);
-      expect(request.actions.map((a) => a.label), [
+      expect(asked.actions.map((a) => a.label), [
         'tap text:Open',
         'enter label:Email=a@example.com',
         'hover type:DropdownButton<String>',
       ]);
-      final asked = request.setup;
-      expect((asked.screen, asked.viewport), (true, (390.0, 844.0)));
-      expect((asked.keyboard, asked.keyboardTint), (336.0, 0xFF9E9E9E));
-      expect(asked.networkImages.map((url, file) => MapEntry(url, file.path)), {
-        'https://example.com/a.png': 'test/images/a.png',
-      });
+      expect(
+        asked.capture,
+        const ScreenCapture(viewport: LogicalSize(390, 844)),
+      );
+      expect(asked.keyboard, const Keyboard(336, tint: 0xFF9E9E9E));
+      // Recorded with its hash, project-relative.
+      final served = asked.networkImages['https://example.com/a.png']!;
+      expect(served.path, 'test/images/a.png');
+      expect(served.sha256, hasLength(64));
       expect((asked.platform, asked.semantics), (ShotPlatform.ios, false));
       expect(asked.pixelRatio, 3);
-      expect(asked.safeArea, (59.0, 34.0));
-      final setup = RunManifest.read(dir).setup;
-      expect((setup.platform, setup.pixelRatio), (ShotPlatform.ios, 3));
-      expect(setup.safeArea, (59.0, 34.0));
+      expect(asked.safeArea, const SafeAreaInsets(top: 59, bottom: 34));
       expect((asked.brightness, asked.textScale), (ShotBrightness.dark, 1.3));
-      expect((setup.brightness, setup.textScale), (ShotBrightness.dark, 1.3));
       // Each code in its usual case, joined as a language tag.
-      expect((asked.locale, setup.locale), ('zh-Hant-TW', 'zh-Hant-TW'));
+      expect(asked.locale, 'zh-Hant-TW');
+      // The manifest records the run as returned: what the engine was
+      // asked, and the shots with their PNGs.
+      expect(readRun(dir), run);
     },
   );
 
@@ -143,13 +147,13 @@ void main() {
       'it', () async {
     final root = createProject();
     final engine = FakeEngine(const []);
-    final stored = await shoot(
+    final run = await shoot(
       fakeContext(root, engine: engine),
       const WidgetExpression('B()'),
-      const ShotOptions(locale: 'iw-BU'),
+      setup: const ShotSetup(locale: 'iw-BU'),
     );
     expect(engine.requests.single.setup.locale, 'he-MM');
-    expect(stored.manifest.setup.locale, 'he-MM');
+    expect(run.setup.locale, 'he-MM');
   });
 
   test('paths are relative to the project directory given', () async {
@@ -177,17 +181,15 @@ void main() {
     );
     final engine = FakeEngine(const []);
     final events = <ShotProgress>[];
-    final run = shotRun(
-      await shoot(
-        fakeContext(root, engine: engine),
-        const PreviewFiles(['lib/preview/a.dart']),
-        ShotOptions(
-          capture: const ScreenCapture(),
-          keyboard: const Keyboard(300),
-          semantics: true,
-          onProgress: events.add,
-        ),
+    final run = await shoot(
+      fakeContext(root, engine: engine),
+      const PreviewFiles(['lib/preview/a.dart']),
+      setup: const ShotSetup(
+        capture: ScreenCapture(),
+        keyboard: Keyboard(300),
+        semantics: true,
       ),
+      onProgress: events.add,
     );
     expect(run.shots, isEmpty);
     expect(run.hasErrors, isFalse);
@@ -197,14 +199,14 @@ void main() {
     final request = engine.requests.single;
     expect(request.libraries.single.file, 'lib/preview/a.dart');
     expect(request.onProgress, isNotNull);
-    final setup = request.setup;
-    expect((setup.screen, setup.viewport), (true, null));
-    expect((setup.keyboard, setup.keyboardTint), (300.0, null));
-    expect(setup.semantics, isTrue);
-    expect(setup.pixelRatio, defaultPixelRatio);
-    expect(setup.safeArea, isNull);
-    expect((setup.brightness, setup.textScale), (ShotBrightness.light, 1));
-    expect(setup.locale, isNull);
+    expect(
+      request.setup,
+      const ShotSetup(
+        capture: ScreenCapture(),
+        keyboard: Keyboard(300),
+        semantics: true,
+      ),
+    );
 
     final unbounded = FakeEngine(const []);
     await shoot(
@@ -213,7 +215,7 @@ void main() {
     );
     final widget = unbounded.requests.single.widget!;
     expect((widget.size, widget.unbounded), (null, true));
-    expect(unbounded.requests.single.setup.screen, isFalse);
+    expect(unbounded.requests.single.setup.capture, const PreviewCapture());
 
     final width = FakeEngine(const []);
     await shoot(
@@ -230,13 +232,13 @@ void main() {
   test('arguments that do not fit together throw before the project is '
       'touched', () async {
     final root = createProject();
-    Future<StoredRun> run({
+    Future<ShotRun> run({
       ShotSubject subject = const WidgetExpression('A()'),
       Duration settle = Duration.zero,
       List<ShotAction> actions = const [],
       ShotCapture capture = const PreviewCapture(),
       Keyboard? keyboard,
-      double pixelRatio = defaultPixelRatio,
+      double pixelRatio = 2,
       SafeAreaInsets? safeArea,
       double textScale = 1,
       String? locale,
@@ -244,8 +246,7 @@ void main() {
     }) => shoot(
       fakeContext(root),
       subject,
-      ShotOptions(
-        settle: settle,
+      setup: ShotSetup(
         actions: actions,
         capture: capture,
         keyboard: keyboard,
@@ -255,6 +256,7 @@ void main() {
         locale: locale,
         semantics: semantics,
       ),
+      settle: settle,
     );
     await expectLater(
       run(settle: const Duration(milliseconds: -1)),
@@ -372,8 +374,8 @@ void main() {
       shoot(
         fakeContext(createProject()),
         const WidgetExpression('A()'),
-        const ShotOptions(
-          networkImages: {'https://example.com/a.png': 'nope.png'},
+        setup: const ShotSetup(
+          networkImages: {'https://example.com/a.png': ShotFile('nope.png')},
         ),
       ),
       throwsA(
@@ -424,5 +426,27 @@ void main() {
       ],
       [false, false, true, true, true],
     );
+  });
+
+  test('an action read back from its label', () {
+    for (final action in const [
+      ShotAction.tap(ShotTarget.text('Save as')),
+      ShotAction.tap(ShotTarget.key('a=b')),
+      ShotAction.enter(ShotTarget.key('name'), 'Koji=K'),
+      ShotAction.press(ShotTarget.label('a')),
+      ShotAction.hover(ShotTarget.type('A<B>')),
+      ShotAction.focus(ShotTarget.key('a')),
+    ]) {
+      expect(parseAction(action.label), action);
+    }
+    for (final label in [
+      'tap',
+      'drag key:a',
+      'enter key:name',
+      'tap a',
+      'tap id:a',
+    ]) {
+      expect(parseAction(label), isNull, reason: label);
+    }
   });
 }

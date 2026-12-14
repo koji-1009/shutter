@@ -4,36 +4,32 @@ import 'package:path/path.dart' as p;
 import 'package:shutter/src/project/project.dart';
 import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/run_store.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:shutter/src/run/timestamp_id.dart';
 import 'package:shutter/src/shutter_exception.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
 
-void writeRun(Project project, String id, {List<Shot> shots = const []}) {
-  final dir = p.join(project.runsDir, id);
-  Directory(dir).createSync(recursive: true);
-  RunManifest(run: id, shots: shots).write(dir);
-}
-
 void main() {
   test('loadRun resolves ids and run directories; missing runs are '
       'EX_NOINPUT', () {
     final project = Project.load(createProject());
-    writeRun(
+    addRun(
       project,
       'r1',
       shots: const [
-        Shot(id: 'a.0', status: ShotStatus.ok, name: 'a', png: 'a.0.png'),
-        Shot(id: 'b.0', status: ShotStatus.error, name: 'b'),
+        ShotResult(id: 'a.0', status: ShotStatus.ok, name: 'a', png: 'a.0.png'),
+        ShotResult(id: 'b.0', status: ShotStatus.error, name: 'b'),
       ],
     );
-    StoredRun load(String argument, {String? from}) =>
+    ShotRun load(String argument, {String? from}) =>
         loadRun(project, argument, workingDirectory: from ?? project.root);
     final byId = load('r1');
+    expect(byId.id, 'r1');
     expect(byId.dir, p.join(project.runsDir, 'r1'));
-    expect(byId.pngPath(byId.manifest.shots[0]), p.join(byId.dir, 'a.0.png'));
-    expect(byId.pngPath(byId.manifest.shots[1]), isNull);
+    expect(byId.shots[0].png, p.join(byId.dir, 'a.0.png'));
+    expect(byId.shots[1].png, isNull);
     expect(load(p.join(project.runsDir, 'r1')).dir, byId.dir);
     // A relative directory is relative to the working directory given,
     // not to the current one.
@@ -47,10 +43,34 @@ void main() {
     );
   });
 
+  test('loadRun looks for the manifest in the directory it reads, a link '
+      'followed by .. included', () {
+    final project = Project.load(createProject());
+    addRun(project, 'r1');
+    // `runs/link/..` is `runs` once normalised, but `elsewhere` to the
+    // file system.
+    final elsewhere = p.join(project.root, 'elsewhere');
+    Directory(p.join(elsewhere, 'inner')).createSync(recursive: true);
+    Directory(p.join(elsewhere, 'r2')).createSync();
+    writeRun(ShotRun(id: 'r2', dir: p.join(elsewhere, 'r2'), shots: const []));
+    Link(p.join(project.runsDir, 'link'))
+        .createSync(p.join(elsewhere, 'inner'));
+    ShotRun load(String id) => loadRun(
+      project,
+      p.join('link', '..', id),
+      workingDirectory: project.runsDir,
+    );
+    expect(load('r1').dir, p.join(project.runsDir, 'r1'));
+    expect(
+      () => load('r2'),
+      throwsA(isA<ShutterException>().having((e) => e.exitCode, 'code', 66)),
+    );
+  });
+
   test('latest and latest~N count back from the newest run by time, then '
       'suffix, skipping runs without a manifest', () {
     final project = Project.load(createProject());
-    StoredRun load(String argument) =>
+    ShotRun load(String argument) =>
         loadRun(project, argument, workingDirectory: project.root);
     Matcher noInput(String message) => throwsA(
       isA<ShutterException>()
@@ -64,7 +84,7 @@ void main() {
       '20260918T101530Z-2',
       '20260917T235959Z',
     ]) {
-      writeRun(project, id);
+      addRun(project, id);
     }
     // Claimed and being shot: no manifest yet.
     Directory(p.join(project.runsDir, '20260918T101531Z'))
@@ -94,7 +114,7 @@ void main() {
       '20260918T101530Z-10',
     ];
     for (final id in ids) {
-      writeRun(project, id);
+      addRun(project, id);
     }
     // Shot by shutter, so with the file that claimed its id.
     File(p.join(project.runsDir, '.20260917T235959Z')).createSync();

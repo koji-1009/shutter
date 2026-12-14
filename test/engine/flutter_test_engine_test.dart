@@ -10,7 +10,8 @@ import 'package:shutter/src/engine/widget_shot.dart';
 import 'package:shutter/src/fonts/host_fonts.dart';
 import 'package:shutter/src/project/flutter_sdk.dart';
 import 'package:shutter/src/project/project.dart';
-import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/logical_size.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:shutter/src/scan/candidate.dart';
 import 'package:test/test.dart';
 
@@ -152,7 +153,10 @@ void main() {
     );
     final planned = shots.singleWhere((s) => s.id == 'b.0');
     expect((planned.error, planned.at), ('no result', 'lib/a.dart:5'));
-    expect(shots.singleWhere((s) => s.id == 'a.0').size, (200.0, 56.0));
+    final ok = shots.singleWhere((s) => s.id == 'a.0');
+    expect(ok.size, const LogicalSize(200, 56));
+    // The harness names the PNG; the engine returns its path.
+    expect(ok.png, p.join(runDir, 'a.0.png'));
     expect(shots.first.error, 'private');
     expect(shots.first.at, 'lib/a.dart:2:1');
     expect(shots.first.name, 'p');
@@ -343,7 +347,7 @@ void main() {
             "not found: 'Missing'.",
       ),
     );
-    Future<Shot> shoot(String runDir) async =>
+    Future<ShotResult> shoot(String runDir) async =>
         (await FlutterTestEngine(
               sdk: FlutterSdk('/sdk'),
               processRunner: fake.call,

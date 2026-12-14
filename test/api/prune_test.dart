@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shutter/shutter.dart';
 import 'package:shutter/src/project/project.dart';
-import 'package:shutter/src/run/manifest.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -12,11 +11,10 @@ void main() {
   test('prune keeps the newest runs of the project at or above the '
       'directory', () {
     final root = createProject();
-    final runs = Project.load(root).runsDir;
+    final project = Project.load(root);
+    final runs = project.runsDir;
     for (final id in ['20260918T101530Z', '20260918T101531Z']) {
-      final dir = p.join(runs, id);
-      Directory(dir).createSync(recursive: true);
-      RunManifest(run: id, shots: const []).write(dir);
+      addRun(project, id);
     }
     final result = prune(p.join(root, 'lib'), keep: 1);
     expect(result.removed, [p.join(runs, '20260918T101530Z')]);

@@ -1,10 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:path/path.dart' as p;
 import 'package:shutter/src/context.dart';
 import 'package:shutter/src/engine/engine.dart';
-import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/shot_run.dart';
 
 import '../helpers.dart';
 
@@ -12,19 +11,19 @@ import '../helpers.dart';
 class FakeEngine implements Engine {
   FakeEngine(this.shots, {Uint8List? bytes}) : bytes = bytes ?? pngBytes;
 
-  final List<Shot> shots;
+  /// Their PNGs file names in the run directory.
+  final List<ShotResult> shots;
   final Uint8List bytes;
   final requests = <CaptureRequest>[];
 
   @override
-  Future<List<Shot>> capture(CaptureRequest request) async {
+  Future<List<ShotResult>> capture(CaptureRequest request) async {
     requests.add(request);
-    for (final shot in shots) {
-      if (shot.png case final png?) {
-        File(p.join(request.runDir, png)).writeAsBytesSync(bytes);
-      }
+    final captured = [for (final shot in shots) inRun(shot, request.runDir)];
+    for (final shot in captured) {
+      if (shot.png case final png?) File(png).writeAsBytesSync(bytes);
     }
-    return shots;
+    return captured;
   }
 }
 

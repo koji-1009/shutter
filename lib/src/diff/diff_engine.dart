@@ -5,8 +5,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
-import '../run/manifest.dart';
-import '../run/run_store.dart';
+import '../run/shot_run.dart';
 import 'composite.dart';
 import 'pixel_diff.dart';
 import 'run_diff.dart';
@@ -20,14 +19,16 @@ final _absent = Rgba(0, 0, Uint8List(0));
 /// pixels of every entry that has both of them and whose pixels differ;
 /// with [composite], `<id>-composite.png` holding the before, diff and
 /// after panels of every entry that has something to show, under the title
-/// [titles] holds for its sheet (see [CompositeLayout.title]).
-RunDiff diffRuns(
-  StoredRun before,
-  StoredRun after, {
+/// [titles] holds for its sheet (see [CompositeLayout.title]); [warnings]
+/// say why a title is missing from, or does not fit, some sheets.
+ShotDiff diffRuns(
+  ShotRun before,
+  ShotRun after, {
   String? dir,
   bool images = false,
   CompositeDirection? composite,
   Map<(int, int), img.Image> titles = const {},
+  List<String> warnings = const [],
 }) {
   final output = _Output(
     dir: dir,
@@ -37,19 +38,21 @@ RunDiff diffRuns(
   );
   final entries = [
     for (final (id, a, b) in _pairs(before, after))
-      _entry(id, _side(before, a), _side(after, b), output),
+      _entry(id, _Side(a, _read(a)), _Side(b, _read(b)), output),
   ];
   entries.sort((a, b) {
     final byStatus = a.status.index.compareTo(b.status.index);
     if (byStatus != 0) return byStatus;
-    return Shot.bySource(a.shot, b.shot);
+    return bySource(a.shot, b.shot);
   });
-  return RunDiff(
+  return ShotDiff(
     before: before.dir,
     after: after.dir,
+    beforeSetup: before.setup,
+    afterSetup: after.setup,
+    dir: dir,
     entries: entries,
-    beforeSetup: before.manifest.setup,
-    afterSetup: after.manifest.setup,
+    warnings: warnings,
   );
 }
 
@@ -61,14 +64,14 @@ RunDiff diffRuns(
 /// whose pixels turn out not to differ is included, because telling that
 /// apart needs them; its sheet is then never written.
 List<CompositeLayout> compositeLayouts(
-  StoredRun before,
-  StoredRun after, {
+  ShotRun before,
+  ShotRun after, {
   required CompositeDirection direction,
 }) {
   final layouts = <CompositeLayout>[];
   for (final (_, beforeShot, afterShot) in _pairs(before, after)) {
-    final a = _read(before, beforeShot);
-    final b = _read(after, afterShot);
+    final a = _read(beforeShot);
+    final b = _read(afterShot);
     if (a == null && b == null) continue;
     // Identical files are identical pixels: no sheet, so no title to draw.
     if (a != null && b != null && _sameBytes(a, b)) continue;
@@ -85,12 +88,12 @@ List<CompositeLayout> compositeLayouts(
 }
 
 /// Each shot id of [before] and [after], with its shot in each run.
-Iterable<(String, Shot?, Shot?)> _pairs(
-  StoredRun before,
-  StoredRun after,
+Iterable<(String, ShotResult?, ShotResult?)> _pairs(
+  ShotRun before,
+  ShotRun after,
 ) sync* {
-  final beforeShots = {for (final s in before.manifest.shots) s.id: s};
-  final afterShots = {for (final s in after.manifest.shots) s.id: s};
+  final beforeShots = {for (final s in before.shots) s.id: s};
+  final afterShots = {for (final s in after.shots) s.id: s};
   for (final id in {...beforeShots.keys, ...afterShots.keys}) {
     yield (id, beforeShots[id], afterShots[id]);
   }
@@ -99,7 +102,7 @@ Iterable<(String, Shot?, Shot?)> _pairs(
 /// One side of an entry; its [image] is decoded the first time it is
 /// needed.
 class _Side(
-  final Shot? shot,
+  final ShotResult? shot,
 
   /// The bytes of [shot]'s PNG; null when it has none.
   final Uint8List? png,
@@ -110,9 +113,7 @@ class _Side(
   };
 }
 
-_Side _side(StoredRun run, Shot? shot) => _Side(shot, _read(run, shot));
-
-DiffEntry _entry(String id, _Side before, _Side after, _Output output) {
+ShotDiffEntry _entry(String id, _Side before, _Side after, _Output output) {
   final pixels = switch ((before.png, after.png)) {
     // Identical files are identical pixels; skip decoding.
     (final a?, final b?) when _sameBytes(a, b) => const PixelDiff(
@@ -125,7 +126,7 @@ DiffEntry _entry(String id, _Side before, _Side after, _Output output) {
   final status = _status(before, after, pixels);
   final (diffPng, compositePng) = output.write(id, before, after, pixels);
   final (beforeShot, afterShot) = (before.shot, after.shot);
-  return DiffEntry(
+  return ShotDiffEntry(
     status: status,
     shot: (afterShot ?? beforeShot)!,
     diffRatio: pixels?.ratio,
@@ -169,8 +170,8 @@ class const _Output({
   /// The title drawn for each sheet, by [CompositeLayout.title].
   required final Map<(int, int), img.Image> titles,
 }) {
-  /// Writes the images of entry [id]. Returns the file names of the diff
-  /// image and the sheet written.
+  /// Writes the images of entry [id]. Returns the paths of the diff image
+  /// and the sheet written.
   (String?, String?) write(
     String id,
     _Side before,
@@ -192,12 +193,12 @@ class const _Output({
     String? diffPng;
     String? compositePng;
     if (images && beforeImage != null && afterImage != null) {
-      diffPng = '$id.png';
-      File(p.join(dir, diffPng)).writeAsBytesSync(img.encodePng(marked));
+      diffPng = p.join(dir, '$id.png');
+      File(diffPng).writeAsBytesSync(img.encodePng(marked));
     }
     if (composite case final direction?) {
-      compositePng = '$id-composite.png';
-      File(p.join(dir, compositePng)).writeAsBytesSync(
+      compositePng = p.join(dir, '$id-composite.png');
+      File(compositePng).writeAsBytesSync(
         img.encodePng(
           _sheet(
             beforeImage,
@@ -269,9 +270,9 @@ img.Image _sheet(
 String _percent(double ratio) =>
     '${double.parse((ratio * 100).toStringAsPrecision(4))}%';
 
-/// Bytes of [shot]'s PNG in [run]; null when it has none.
-Uint8List? _read(StoredRun run, Shot? shot) {
-  final path = shot == null ? null : run.pngPath(shot);
+/// Bytes of [shot]'s PNG; null when it has none.
+Uint8List? _read(ShotResult? shot) {
+  final path = shot?.png;
   if (path == null || !File(path).existsSync()) return null;
   return File(path).readAsBytesSync();
 }

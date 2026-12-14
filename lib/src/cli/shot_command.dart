@@ -4,9 +4,13 @@ import '../api/shoot.dart';
 import '../context.dart';
 import '../numbers.dart';
 import '../reporters/shot_reporter.dart';
-import '../run/manifest.dart';
+import '../run/setup.dart';
 import 'io_sinks.dart';
 import 'shot_options.dart';
+
+/// The setup of a run given no options, whose values the options default
+/// to.
+const _plain = ShotSetup();
 
 /// `shutter shot` — renders the previews of the named files, or one
 /// `--widget`, into a new run. With [semantics], `shutter semantics`:
@@ -40,7 +44,7 @@ class ShotCommand(final ShutterContext context, {final bool semantics = false})
         help:
             'Milliseconds pumped once before capture, and again, in 16 ms '
             'frames, after each action.',
-        defaultsTo: '300',
+        defaultsTo: '${defaultSettle.inMilliseconds}',
       )
       ..addOption('shell', help: shellHelp)
       ..addMultiOption(
@@ -82,8 +86,8 @@ class ShotCommand(final ShutterContext context, {final bool semantics = false})
         help:
             'What the PNG holds: the preview, or the whole screen (the '
             'viewport, with menus and dialogs above the preview).',
-        allowed: ['preview', 'screen'],
-        defaultsTo: 'preview',
+        allowed: [const PreviewCapture().name, const ScreenCapture().name],
+        defaultsTo: _plain.capture.name,
       )
       ..addOption(
         'viewport',
@@ -122,14 +126,14 @@ class ShotCommand(final ShutterContext context, {final bool semantics = false})
             'Draw the app as on this platform: its theme, page transitions, '
             'and adaptive widgets.',
         allowed: [for (final platform in ShotPlatform.values) platform.name],
-        defaultsTo: ShotPlatform.android.name,
+        defaultsTo: _plain.platform.name,
       )
       ..addOption(
         'pixel-ratio',
         help:
             'Device pixel ratio the app is drawn at: pixels of the PNG per '
             'logical pixel, e.g. 3.',
-        defaultsTo: formatNumber(defaultPixelRatio),
+        defaultsTo: formatNumber(_plain.pixelRatio),
       )
       ..addOption(
         'safe-area',
@@ -146,14 +150,14 @@ class ShotCommand(final ShutterContext context, {final bool semantics = false})
         allowed: [
           for (final brightness in ShotBrightness.values) brightness.name,
         ],
-        defaultsTo: ShotBrightness.light.name,
+        defaultsTo: _plain.brightness.name,
       )
       ..addOption(
         'text-scale',
         help:
             'Platform text scale reported to every preview that sets none '
             'of its own, e.g. 1.3.',
-        defaultsTo: '1',
+        defaultsTo: formatNumber(_plain.textScale),
       )
       ..addOption(
         'locale',
@@ -179,9 +183,12 @@ class ShotCommand(final ShutterContext context, {final bool semantics = false})
 
   @override
   Future<int> run() async {
-    final (subject, options) = parseShot(argResults!, semantics: semantics);
-    final run = await shoot(context, subject, options);
-    reportShots(run.manifest, run.dir, ShutterIO.stdoutSink);
-    return run.manifest.exitCode;
+    final (:subject, :setup, :settle) = parseShot(
+      argResults!,
+      semantics: semantics,
+    );
+    final run = await shoot(context, subject, setup: setup, settle: settle);
+    reportShots(run, ShutterIO.stdoutSink);
+    return run.hasErrors ? 2 : 0;
   }
 }

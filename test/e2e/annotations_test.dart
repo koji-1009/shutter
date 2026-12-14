@@ -2,6 +2,7 @@
 library;
 
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -29,10 +30,7 @@ Widget boom() => const Text('x');
 ''',
     });
     await shutter(root, ['shot', 'lib/preview/boom_preview.dart']);
-    expect(
-      RunManifest.read(lastRun(root)).shots.single.error,
-      contains('boom'),
-    );
+    expect(readRun(lastRun(root)).shots.single.error, contains('boom'));
   });
 
   test('a static const annotation is shot; a sealed class is not; a '
@@ -65,9 +63,7 @@ int notAWidget() => 1;
 ''',
     });
     await shutter(root, ['shot', 'lib/preview/resolved_preview.dart']);
-    final resolved = {
-      for (final s in RunManifest.read(lastRun(root)).shots) s.name: s,
-    };
+    final resolved = {for (final s in readRun(lastRun(root)).shots) s.name: s};
     expect(resolved.keys, {'Static const', 'Not a widget'});
     expect(resolved['Static const']!.status, ShotStatus.ok);
     expect(

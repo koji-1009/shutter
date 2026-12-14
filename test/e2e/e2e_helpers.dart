@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:shutter/src/context.dart';
 import 'package:shutter/src/project/flutter_sdk.dart';
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -98,7 +99,7 @@ String lastRun(String root) => (Directory(
 ).listSync().map((d) => d.path).toList()..sort()).last;
 
 /// Shoots [args] in [root]: the run directory and its shots by name.
-Future<(String, Map<String, Shot>)> shootIn(
+Future<(String, Map<String, ShotResult>)> shootIn(
   String root,
   List<String> args,
 ) async {
@@ -106,7 +107,7 @@ Future<(String, Map<String, Shot>)> shootIn(
   final report = loadYaml(result.stdout);
   expect(report, isA<YamlMap>(), reason: result.stdout + result.stderr);
   final run = (report as YamlMap)['run'] as String;
-  return (run, {for (final s in RunManifest.read(run).shots) s.name: s});
+  return (run, {for (final s in readRun(run).shots) s.name: s});
 }
 
 /// A button that pushes a page.

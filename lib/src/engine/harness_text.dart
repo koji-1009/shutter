@@ -64,20 +64,20 @@ class const ShutterConfig({
   /// paints.
   final bool semantics = false,
 
-  /// The platform the app is drawn as; flutter_test's Android when null.
-  final TargetPlatform? platform,
+  /// The platform the app is drawn as.
+  required final TargetPlatform platform,
 
   /// Device pixel ratio every shot is rendered at.
-  final double pixelRatio = 2,
+  required final double pixelRatio,
 
   /// Logical safe area insets, top and bottom, reported to the app as the
   /// view padding.
   final (double, double)? safeArea,
 
   /// The platform brightness and text scale reported to every preview
-  /// that sets none; flutter_test's light and 1 when null.
-  final Brightness? brightness,
-  final double? textScale,
+  /// that sets none.
+  required final Brightness brightness,
+  required final double textScale,
 
   /// The locale reported as the device's, by language, script, and
   /// country code; flutter_test's en-US when null.
@@ -483,12 +483,10 @@ Size _configureView(
     );
   }
   // The run's, as the device's settings; a preview's own wins.
-  if (preview.brightness ?? config.brightness case final brightness?) {
-    tester.platformDispatcher.platformBrightnessTestValue = brightness;
-  }
-  if (preview.textScaleFactor ?? config.textScale case final scale?) {
-    tester.platformDispatcher.textScaleFactorTestValue = scale;
-  }
+  tester.platformDispatcher.platformBrightnessTestValue =
+      preview.brightness ?? config.brightness;
+  tester.platformDispatcher.textScaleFactorTestValue =
+      preview.textScaleFactor ?? config.textScale;
   // The device's locale, which an app widget, or a preview's own
   // localizations without a locale, resolves its locale from.
   if (config.locale case (final language, final script, final country)?) {

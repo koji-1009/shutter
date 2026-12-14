@@ -2,11 +2,10 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/project/project.dart';
-import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
-import '../run/run_store_test.dart' show writeRun;
 import 'fakes.dart';
 
 void main() {
@@ -15,18 +14,18 @@ void main() {
   setUp(() {
     root = createProject();
     final project = Project.load(root);
-    writeRun(
+    addRun(
       project,
       'r1',
       shots: const [
-        Shot(id: 'a.0', status: ShotStatus.ok, name: 'A', png: 'a.0.png'),
+        ShotResult(id: 'a.0', status: ShotStatus.ok, name: 'A', png: 'a.0.png'),
       ],
     );
-    writeRun(
+    addRun(
       project,
       'r2',
       shots: const [
-        Shot(id: 'a.0', status: ShotStatus.ok, name: 'A', png: 'a.0.png'),
+        ShotResult(id: 'a.0', status: ShotStatus.ok, name: 'A', png: 'a.0.png'),
       ],
     );
     File(p.join(project.runsDir, 'r1', 'a.0.png')).writeAsBytesSync(png(2, 2));
@@ -113,7 +112,12 @@ void main() {
 
   test('--title renders the text and draws it on every sheet', () async {
     final engine = FakeEngine(const [
-      Shot(id: 't.0', status: ShotStatus.ok, name: 'title', png: 't.0.png'),
+      ShotResult(
+        id: 't.0',
+        status: ShotStatus.ok,
+        name: 'title',
+        png: 't.0.png',
+      ),
     ]);
     final result = await runCli([
       'diff',
@@ -147,7 +151,12 @@ void main() {
   test('a title that took more than one line says so', () async {
     final engine = FakeEngine(
       const [
-        Shot(id: 't.0', status: ShotStatus.ok, name: 'title', png: 't.0.png'),
+        ShotResult(
+          id: 't.0',
+          status: ShotStatus.ok,
+          name: 'title',
+          png: 't.0.png',
+        ),
       ],
       // Taller than the one line the 38px sheets have room for.
       bytes: png(38, 60, [0, 0, 0, 255]),
@@ -169,7 +178,12 @@ void main() {
 
   test('a title that could not be drawn leaves the sheets untitled', () async {
     final engine = FakeEngine(const [
-      Shot(id: 't.0', status: ShotStatus.error, name: 'title', error: 'boom'),
+      ShotResult(
+        id: 't.0',
+        status: ShotStatus.error,
+        name: 'title',
+        error: 'boom',
+      ),
     ]);
     final result = await runCli([
       'diff',

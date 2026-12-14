@@ -16,6 +16,9 @@ enum CompositeDirection {
   vertical,
 }
 
+/// How the panels are laid out unless told otherwise (`--direction`).
+const defaultDirection = CompositeDirection.auto;
+
 /// The neutral grey the sheet shows around and between the panels, and
 /// where only one side of a shot covers the union canvas.
 const _background = 0x9E;
@@ -29,7 +32,7 @@ final _ink = img.ColorRgb8(0x1A, 0x1A, 0x1A);
 class CompositeLayout(
   /// Size of one panel: the union canvas of the two shots.
   final (int, int) panel, {
-  final CompositeDirection direction = CompositeDirection.auto,
+  final CompositeDirection direction = defaultDirection,
 
   /// Height of the title image above the panels, 0 without one.
   final int titleHeight = 0,

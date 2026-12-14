@@ -10,6 +10,7 @@ import '../project/flutter_sdk.dart';
 import '../project/process_runner.dart';
 import '../project/project.dart';
 import '../run/manifest.dart';
+import '../run/shot_run.dart';
 import '../scan/candidate.dart';
 import 'design.dart';
 import 'engine.dart';
@@ -30,7 +31,7 @@ const _noTestsRan = 79;
 /// failed to load; the text laid out; and the font files loaded, by
 /// family.
 typedef _Pass = ({
-  List<Shot> shots,
+  List<ShotResult> shots,
   Map<String, Set<String>> missingFonts,
   List<LaidOutText> texts,
   Map<String, List<String>> fontFiles,
@@ -62,7 +63,7 @@ class FlutterTestEngine implements Engine {
   /// font is added. Shots still missing a google_fonts file become errors
   /// naming it.
   @override
-  Future<List<Shot>> capture(CaptureRequest request) async {
+  Future<List<ShotResult>> capture(CaptureRequest request) async {
     final googleFonts = request.project.packageRoot('google_fonts');
     final cache = FontCache(request.project.googleFontsDir, fetch: fetchFont);
     final fetch = googleFonts == null
@@ -98,7 +99,8 @@ class FlutterTestEngine implements Engine {
     return [
       for (final shot in pass.shots)
         if (pass.missingFonts[shot.id]?.firstOrNull case final key?)
-          shot.withError(
+          _withError(
+            shot,
             fetch?.failures[key] ??
                 'google_fonts file $key could not be loaded',
           )
@@ -106,6 +108,22 @@ class FlutterTestEngine implements Engine {
           shot,
     ];
   }
+
+  /// [shot] as an `error` shot pointing at its preview, keeping
+  /// everything else.
+  ShotResult _withError(ShotResult shot, String error) => ShotResult(
+    id: shot.id,
+    status: ShotStatus.error,
+    file: shot.file,
+    line: shot.line,
+    name: shot.name,
+    size: shot.size,
+    brightness: shot.brightness,
+    textScaleFactor: shot.textScaleFactor,
+    png: shot.png,
+    error: error,
+    at: shot.location,
+  );
 
   /// One capture, the [round]th. Returns the shots; per shot id, the
   /// google_fonts files (hashes) that failed to load; the text laid out;
@@ -191,12 +209,12 @@ class FlutterTestEngine implements Engine {
 
   /// An error shot carrying [message] for every candidate the generated
   /// test holds, and for the widget.
-  List<Shot> _failedShots(CaptureRequest request, String message) => [
+  List<ShotResult> _failedShots(CaptureRequest request, String message) => [
     for (final library in request.libraries)
       for (final c in library.candidates)
         if (c.error == null) _candidateError(c, message),
     if (request.widget case final widget?)
-      Shot(
+      ShotResult(
         id: '${widget.staticId}.0',
         status: ShotStatus.error,
         name: widget.source,
@@ -204,7 +222,7 @@ class FlutterTestEngine implements Engine {
       ),
   ];
 
-  Shot _candidateError(Candidate c, String error) => Shot(
+  ShotResult _candidateError(Candidate c, String error) => ShotResult(
     id: '${c.staticId}.0',
     status: ShotStatus.error,
     file: c.file,
@@ -219,7 +237,7 @@ class FlutterTestEngine implements Engine {
   /// (`fonts.loaded`). A shot the harness planned (`<id>.planned`) but
   /// never finished (`<id>.json`) is reported with the planned error.
   _Pass _readResults(String runDir) {
-    final shots = <Shot>[];
+    final shots = <ShotResult>[];
     final missingFonts = <String, Set<String>>{};
     final texts = <LaidOutText>[];
     final fontFiles = <String, List<String>>{};
@@ -248,7 +266,7 @@ class FlutterTestEngine implements Engine {
       dir.deleteSync(recursive: true);
     }
     for (final json in {...planned, ...results}.values) {
-      final shot = Shot.fromJson(json);
+      final shot = shotFromJson(json, dir: runDir);
       shots.add(shot);
       if (json['missing_fonts'] case final List<Object?> hashes) {
         missingFonts[shot.id] = hashes.cast<String>().toSet();

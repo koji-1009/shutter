@@ -33,8 +33,10 @@ class DiffCommand(final ShutterContext context) extends Command<int> {
         help:
             'How --composite lays the three panels out; auto puts a '
             'portrait shot side by side and a landscape one stacked.',
-        allowed: ['auto', 'horizontal', 'vertical'],
-        defaultsTo: 'auto',
+        allowed: [
+          for (final direction in CompositeDirection.values) direction.name,
+        ],
+        defaultsTo: const DiffComposite().direction.name,
       )
       ..addOption(
         'title',
@@ -68,7 +70,7 @@ class DiffCommand(final ShutterContext context) extends Command<int> {
     if (!composite && (title != null || args.wasParsed('direction'))) {
       throw ShutterException.usage('--direction and --title need --composite.');
     }
-    final (:diff, :dir, :warnings) = await compare(
+    final diff = await compare(
       context,
       a,
       b,
@@ -82,8 +84,8 @@ class DiffCommand(final ShutterContext context) extends Command<int> {
             )
           : null,
     );
-    warnings.forEach(ShutterIO.stderrSink.writeln);
-    reportDiff(diff, dir, ShutterIO.stdoutSink);
-    return diff.exitCode;
+    diff.warnings.forEach(ShutterIO.stderrSink.writeln);
+    reportDiff(diff, ShutterIO.stdoutSink);
+    return diff.hasChanges ? 1 : 0;
   }
 }

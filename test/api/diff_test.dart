@@ -3,9 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shutter/shutter.dart';
 import 'package:shutter/src/api/compare.dart';
-import 'package:shutter/src/api/results.dart' show shotDiff;
 import 'package:shutter/src/project/project.dart';
-import 'package:shutter/src/run/manifest.dart';
 import 'package:test/test.dart';
 
 import '../cli/fakes.dart';
@@ -15,22 +13,21 @@ void main() {
   late String root;
   late Project project;
 
-  /// Writes run [id] holding [shots], each PNG filled with [rgba].
+  /// Writes run [id] holding [shots] (see [inRun]), each PNG filled with
+  /// [rgba].
   String writeRun(
     String id,
-    List<Shot> shots, {
+    List<ShotResult> shots, {
     List<int> rgba = const [0, 0, 0, 255],
-    RunSetup setup = const RunSetup(),
+    ShotSetup setup = const ShotSetup(),
   }) {
-    final dir = p.join(project.runsDir, id);
-    Directory(dir).createSync(recursive: true);
-    RunManifest(run: id, shots: shots, setup: setup).write(dir);
-    for (final shot in shots) {
-      if (shot.png case final name?) {
-        File(p.join(dir, name)).writeAsBytesSync(png(2, 2, rgba));
+    final run = addRun(project, id, shots: shots, setup: setup);
+    for (final shot in run.shots) {
+      if (shot.png case final path?) {
+        File(path).writeAsBytesSync(png(2, 2, rgba));
       }
     }
-    return dir;
+    return run.dir;
   }
 
   setUp(() {
@@ -40,61 +37,61 @@ void main() {
 
   test('compares two runs by shot id, with absolute paths and what each '
       'was shot with', () async {
-    const a = Shot(
+    const a = ShotResult(
       id: 'a.0',
       status: ShotStatus.ok,
       name: 'a',
       file: 'lib/a.dart',
       line: 1,
-      size: (2, 2),
+      size: LogicalSize(2, 2),
       png: 'a.0.png',
     );
-    const gone = Shot(
+    const gone = ShotResult(
       id: 'g.0',
       status: ShotStatus.ok,
       name: 'g',
       png: 'g.0.png',
     );
-    const added = Shot(
+    const added = ShotResult(
       id: 'n.0',
       status: ShotStatus.error,
       name: 'n',
       error: 'boom',
     );
+    // Every field set, read back from the manifest as it was written.
+    const shotWith = ShotSetup(
+      shell: ShotFile('lib/preview/shell.dart', sha256: 'abc'),
+      actions: [ShotAction.tap(ShotTarget.text('Open'))],
+      capture: ScreenCapture(viewport: LogicalSize(390, 844)),
+      keyboard: Keyboard(336, tint: 0xFF9E9E9E),
+      networkImages: {
+        'https://example.com/a.png': ShotFile('test/a.png', sha256: 'def'),
+      },
+      semantics: true,
+      platform: ShotPlatform.ios,
+      pixelRatio: 3,
+      safeArea: SafeAreaInsets(top: 59, bottom: 34),
+      brightness: ShotBrightness.dark,
+      textScale: 1.3,
+      locale: 'ja-JP',
+    );
     final before = writeRun('r1', const [a, gone]);
     final after = writeRun(
       'r2',
       [
-        const Shot(
+        const ShotResult(
           id: 'a.0',
           status: ShotStatus.ok,
           name: 'a',
           file: 'lib/a.dart',
           line: 1,
-          size: (3, 2),
+          size: LogicalSize(3, 2),
           png: 'a.0.png',
         ),
         added,
       ],
       rgba: [255, 255, 255, 255],
-      setup: const RunSetup(
-        shell: (path: 'lib/preview/shell.dart', sha256: 'abc'),
-        actions: ['tap text:Open'],
-        screen: true,
-        viewport: (390, 844),
-        keyboard: 336,
-        keyboardTint: 0xFF9E9E9E,
-        networkImages: {
-          'https://example.com/a.png': (path: 'test/a.png', sha256: 'def'),
-        },
-        semantics: true,
-        platform: ShotPlatform.ios,
-        pixelRatio: 3,
-        safeArea: (59, 34),
-        brightness: ShotBrightness.dark,
-        textScale: 1.3,
-        locale: 'ja-JP',
-      ),
+      setup: shotWith,
     );
 
     final result = await diff(root, 'r1', p.relative(after, from: root));
@@ -104,25 +101,7 @@ void main() {
         before: before,
         after: after,
         beforeSetup: const ShotSetup(),
-        afterSetup: const ShotSetup(
-          shell: ShotFile(path: 'lib/preview/shell.dart', sha256: 'abc'),
-          actions: ['tap text:Open'],
-          capture: ScreenCapture(viewport: LogicalSize(390, 844)),
-          keyboard: Keyboard(336, tint: 0xFF9E9E9E),
-          networkImages: {
-            'https://example.com/a.png': ShotFile(
-              path: 'test/a.png',
-              sha256: 'def',
-            ),
-          },
-          semantics: true,
-          platform: ShotPlatform.ios,
-          pixelRatio: 3,
-          safeArea: SafeAreaInsets(top: 59, bottom: 34),
-          brightness: ShotBrightness.dark,
-          textScale: 1.3,
-          locale: 'ja-JP',
-        ),
+        afterSetup: shotWith,
         entries: [
           ShotDiffEntry(
             status: DiffStatus.changed,
@@ -177,7 +156,12 @@ void main() {
   });
 
   test('images and sheets go into a new diffs directory', () async {
-    const a = Shot(id: 'a.0', status: ShotStatus.ok, name: 'a', png: 'a.0.png');
+    const a = ShotResult(
+      id: 'a.0',
+      status: ShotStatus.ok,
+      name: 'a',
+      png: 'a.0.png',
+    );
     writeRun('r1', const [a]);
     writeRun('r2', const [a], rgba: [255, 255, 255, 255]);
     final result = await diff(
@@ -197,19 +181,27 @@ void main() {
   });
 
   test('a title that could not be drawn is a warning, not an error', () async {
-    const a = Shot(id: 'a.0', status: ShotStatus.ok, name: 'a', png: 'a.0.png');
+    const a = ShotResult(
+      id: 'a.0',
+      status: ShotStatus.ok,
+      name: 'a',
+      png: 'a.0.png',
+    );
     writeRun('r1', const [a]);
     writeRun('r2', const [a], rgba: [255, 255, 255, 255]);
     final engine = FakeEngine(const [
-      Shot(id: 't.0', status: ShotStatus.error, name: 'title', error: 'boom'),
-    ]);
-    final result = shotDiff(
-      await compare(
-        fakeContext(root, engine: engine),
-        'r1',
-        'r2',
-        composite: const DiffComposite(title: 'x'),
+      ShotResult(
+        id: 't.0',
+        status: ShotStatus.error,
+        name: 'title',
+        error: 'boom',
       ),
+    ]);
+    final result = await compare(
+      fakeContext(root, engine: engine),
+      'r1',
+      'r2',
+      composite: const DiffComposite(title: 'x'),
     );
     expect(result.warnings, [
       'The title was not drawn for the 38px sheets: boom',

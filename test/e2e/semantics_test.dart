@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -22,29 +23,21 @@ void main() {
       return (loadYaml(result.stdout) as YamlMap)['run'] as String;
     }
 
-    (int, int) pngSize(String run, Shot shot) {
-      final image = img.decodePng(
-        File(p.join(run, shot.png!)).readAsBytesSync(),
-      )!;
+    (int, int) pngSize(ShotResult shot) {
+      final image = img.decodePng(File(shot.png!).readAsBytesSync())!;
       return (image.width, image.height);
     }
 
     final paintBefore = await run('shot');
     final treeBefore = await run('semantics');
-    final painted = {
-      for (final s in RunManifest.read(paintBefore).shots) s.id: s,
-    };
-    final tree = RunManifest.read(treeBefore);
+    final painted = {for (final s in readRun(paintBefore).shots) s.id: s};
+    final tree = readRun(treeBefore);
     expect(tree.setup.semantics, isTrue);
     expect(tree.shots.map((s) => s.id), unorderedEquals(painted.keys));
     for (final shot in tree.shots) {
       expect(shot.status, ShotStatus.ok, reason: shot.name);
       expect(shot.size, painted[shot.id]!.size, reason: shot.name);
-      expect(
-        pngSize(treeBefore, shot),
-        pngSize(paintBefore, painted[shot.id]!),
-        reason: shot.name,
-      );
+      expect(pngSize(shot), pngSize(painted[shot.id]!), reason: shot.name);
     }
 
     // The button leaves the semantics tree and stays on screen.
@@ -85,8 +78,8 @@ void main() {
     ]);
     expect(result.exitCode, 0, reason: result.stdout + result.stderr);
     final screen = (loadYaml(result.stdout) as YamlMap)['run'] as String;
-    final shot = RunManifest.read(screen).shots.single;
+    final shot = readRun(screen).shots.single;
     expect(shot.status, ShotStatus.ok);
-    expect(pngSize(screen, shot), (800, 600));
+    expect(pngSize(shot), (800, 600));
   });
 }

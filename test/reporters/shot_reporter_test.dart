@@ -1,25 +1,31 @@
 import 'package:shutter/src/reporters/shot_reporter.dart';
-import 'package:shutter/src/run/manifest.dart';
+import 'package:shutter/src/run/interaction.dart';
+import 'package:shutter/src/run/logical_size.dart';
+import 'package:shutter/src/run/setup.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 import '../helpers.dart';
 
-const manifest = RunManifest(
-  run: '20260918T101530Z',
+const dir = '/p/.dart_tool/shutter/runs/20260918T101530Z';
+
+const manifest = ShotRun(
+  id: '20260918T101530Z',
+  dir: dir,
   shots: [
-    Shot(
+    ShotResult(
       id: 'a.0',
       status: ShotStatus.ok,
       name: 'A',
       file: 'lib/preview/a.dart',
       line: 8,
-      size: (200, 56),
+      size: LogicalSize(200, 56),
       brightness: 'dark',
       textScaleFactor: 1.5,
-      png: 'a.0.png',
+      png: '$dir/a.0.png',
     ),
-    Shot(
+    ShotResult(
       id: 'b.0',
       status: ShotStatus.error,
       name: 'b',
@@ -28,7 +34,7 @@ const manifest = RunManifest(
       error: 'A RenderFlex overflowed.',
       at: 'lib/ui/b.dart:4:2',
     ),
-    Shot(
+    ShotResult(
       id: 'c.0',
       status: ShotStatus.error,
       name: 'c.0',
@@ -37,10 +43,7 @@ const manifest = RunManifest(
   ],
 );
 
-const dir = '/p/.dart_tool/shutter/runs/20260918T101530Z';
-
-Future<String> render(RunManifest m) =>
-    collect((sink) => reportShots(m, dir, sink));
+Future<String> render(ShotRun run) => collect((sink) => reportShots(run, sink));
 
 void main() {
   test('YAML: errors first, absolute paths', () async {
@@ -80,23 +83,25 @@ shots:
 
   test('the actions and the capture after the shell', () async {
     final text = await render(
-      const RunManifest(
-        run: 'r',
+      const ShotRun(
+        id: 'r',
+        dir: dir,
         shots: [],
-        setup: RunSetup(
-          actions: ['tap text:Open', 'press key:save'],
-          screen: true,
-          viewport: (390, 844),
-          keyboard: 336,
-          keyboardTint: 0xFF9E9E9E,
+        setup: ShotSetup(
+          actions: [
+            ShotAction.tap(.text('Open')),
+            ShotAction.press(.key('save')),
+          ],
+          capture: ScreenCapture(viewport: LogicalSize(390, 844)),
+          keyboard: Keyboard(336, tint: 0xFF9E9E9E),
           networkImages: {
-            'https://example.com/a.png': (path: 'test/a.png', sha256: 'cd34'),
-            'https://example.com/b?w=2': (path: 'test/b.png', sha256: 'ef56'),
+            'https://example.com/a.png': ShotFile('test/a.png', sha256: 'cd34'),
+            'https://example.com/b?w=2': ShotFile('test/b.png', sha256: 'ef56'),
           },
           semantics: true,
           platform: ShotPlatform.ios,
           pixelRatio: 3,
-          safeArea: (59, 34.5),
+          safeArea: SafeAreaInsets(top: 59, bottom: 34.5),
           brightness: ShotBrightness.dark,
           textScale: 1.3,
           locale: 'zh-Hant-TW',
@@ -126,18 +131,24 @@ shots:
       ),
     );
     final screenOnly = await render(
-      const RunManifest(run: 'r', shots: [], setup: RunSetup(screen: true)),
+      const ShotRun(
+        id: 'r',
+        dir: dir,
+        shots: [],
+        setup: ShotSetup(capture: ScreenCapture()),
+      ),
     );
     expect(screenOnly, contains('shell: default\ncapture: screen\nsummary:'));
   });
 
   test('no shots; the shell file with its sha256', () async {
     final text = await render(
-      const RunManifest(
-        run: 'r',
+      const ShotRun(
+        id: 'r',
+        dir: dir,
         shots: [],
-        setup: RunSetup(
-          shell: (path: '.dart_tool/shutter/shell.dart', sha256: '9a0b'),
+        setup: ShotSetup(
+          shell: ShotFile('.dart_tool/shutter/shell.dart', sha256: '9a0b'),
         ),
       ),
     );

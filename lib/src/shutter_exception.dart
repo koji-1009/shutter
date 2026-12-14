@@ -1,6 +1,7 @@
 /// An expected failure with a user-facing message and a sysexits-aligned
-/// exit code. [runApp] prints [message] to stderr and exits with
-/// [exitCode]; anything else escaping a command is `EX_SOFTWARE` (70).
+/// exit code. The `shutter` command prints [message] to stderr and exits
+/// with [exitCode]; anything else escaping a command is `EX_SOFTWARE`
+/// (70).
 class ShutterException implements Exception {
   /// `EX_CONFIG` (78) — the project is not in a usable state.
   const ShutterException(this.message) : exitCode = 78;

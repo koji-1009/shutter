@@ -1,4 +1,5 @@
 import 'package:args/command_runner.dart';
+import 'package:io/io.dart' show ExitCode;
 
 import '../api/doctor.dart';
 import '../context.dart';
@@ -34,6 +35,8 @@ class DoctorCommand(final ShutterContext context) extends Command<int> {
         ShutterIO.stdoutSink.writeln('       $hint');
       }
     }
-    return checks.any((c) => c.level == CheckLevel.fail) ? 1 : 0;
+    return checks.any((c) => c.level == CheckLevel.fail)
+        ? 1
+        : ExitCode.success.code;
   }
 }

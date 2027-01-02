@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:io/io.dart' show ExitCode;
 
 import 'cli/io_sinks.dart';
 import 'cli/runner.dart';
@@ -30,13 +31,14 @@ Future<void> runApp(List<String> arguments) async {
 /// printing expected failures to stderr.
 Future<int> runShutter(List<String> arguments, ShutterContext context) async {
   try {
-    return await buildCommandRunner(context).run(arguments) ?? 0;
+    return await buildCommandRunner(context).run(arguments) ??
+        ExitCode.success.code;
   } on ShutterException catch (e) {
     ShutterIO.stderrSink.writeln(e.toString());
     return e.exitCode;
   } on UsageException catch (e) {
     ShutterIO.stderrSink.writeln(e.toString());
-    return 64;
+    return ExitCode.usage.code;
   } on Interrupted catch (e) {
     return e.exitCode;
   }
@@ -49,7 +51,7 @@ Future<int> runShutter(List<String> arguments, ShutterContext context) async {
 void handleUncaughtZoneError(Object error, StackTrace stack) {
   if (_isBrokenPipe(error)) return;
   ShutterIO.stderrSink.writeln('Unhandled error: $error\n$stack');
-  exitCode = 70;
+  exitCode = ExitCode.software.code;
 }
 
 /// `EPIPE`, as a write to stdout reports it.

@@ -1,4 +1,5 @@
 import 'package:args/command_runner.dart';
+import 'package:io/io.dart' show ExitCode;
 
 import '../api/prune.dart';
 import '../context.dart';
@@ -45,6 +46,6 @@ class PruneCommand(final ShutterContext context) extends Command<int> {
       prune(context.workingDirectory, keep: keep),
       ShutterIO.stdoutSink,
     );
-    return 0;
+    return ExitCode.success.code;
   }
 }

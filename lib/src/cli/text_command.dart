@@ -1,4 +1,5 @@
 import 'package:args/command_runner.dart';
+import 'package:io/io.dart' show ExitCode;
 
 import '../shutter_exception.dart';
 import 'io_sinks.dart';
@@ -45,7 +46,7 @@ class TextCommand({
       }
       ShutterIO.stdoutSink.write(names.map(_sections.section).join('\n'));
     }
-    return 0;
+    return ExitCode.success.code;
   }
 }
 

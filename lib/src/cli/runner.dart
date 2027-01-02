@@ -1,5 +1,6 @@
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
+import 'package:io/io.dart' show ExitCode;
 
 import '../context.dart';
 import '../shutter_exception.dart';
@@ -61,12 +62,12 @@ class _ShutterRunner extends CommandRunner<int> {
   Future<int?> runCommand(ArgResults topLevelResults) async {
     if (topLevelResults.command == null && topLevelResults.flag('version')) {
       ShutterIO.stdoutSink.writeln('shutter $packageVersion');
-      return 0;
+      return ExitCode.success.code;
     }
     try {
       return await super.runCommand(topLevelResults);
     } on ShutterException catch (e) {
-      if (e.exitCode != 64) rethrow;
+      if (e.exitCode != ExitCode.usage.code) rethrow;
       // An argument a command rejects reads like one the parser rejects:
       // the message, then the command's usage, on stderr.
       final command = commands[topLevelResults.command!.name]!;

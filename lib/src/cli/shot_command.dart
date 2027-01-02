@@ -1,4 +1,5 @@
 import 'package:args/command_runner.dart';
+import 'package:io/io.dart' show ExitCode;
 
 import '../api/shoot.dart';
 import '../context.dart';
@@ -189,6 +190,6 @@ class ShotCommand(final ShutterContext context, {final bool semantics = false})
     );
     final run = await shoot(context, subject, setup: setup, settle: settle);
     reportShots(run, ShutterIO.stdoutSink);
-    return run.hasErrors ? 2 : 0;
+    return run.hasErrors ? 2 : ExitCode.success.code;
   }
 }

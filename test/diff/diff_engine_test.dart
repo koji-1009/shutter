@@ -51,7 +51,7 @@ ShotResult ok(
 
 void main() {
   test("carries each run's shell and setup, and the diff directory and "
-      'warnings it is given', () {
+      'warnings it is given', () async {
     const setup = ShotSetup(
       shell: ShotFile('lib/preview/shell.dart', sha256: '1f2e'),
       actions: [ShotAction.press(ShotTarget.text('OK'))],
@@ -59,7 +59,7 @@ void main() {
     );
     final pressed = run('pressed', const [], const {}, setup: setup);
     final dir = tempDir();
-    final diff = diffRuns(
+    final diff = await diffRuns(
       run('plain', const [], const {}),
       pressed,
       dir: dir,
@@ -72,7 +72,7 @@ void main() {
     expect(diff.hasChanges, isFalse);
   });
 
-  test('classifies every id; --images writes diff images', () {
+  test('classifies every id; --images writes diff images', () async {
     final black = png(4, 4);
     final white = png(4, 4, [255, 255, 255, 255]);
     final tall = png(4, 5);
@@ -176,7 +176,7 @@ void main() {
         'stuck.png': black,
       },
     );
-    final diff = diffRuns(a, b);
+    final diff = await diffRuns(a, b);
     final statuses = {for (final e in diff.entries) e.shot.id: e.status};
     expect(statuses, {
       'broke': DiffStatus.changed,
@@ -242,7 +242,7 @@ void main() {
     // With images: a diff image for each changed entry that has both
     // sides' pixels.
     final withImages = tempDir();
-    final imaged = diffRuns(a, b, dir: withImages, images: true);
+    final imaged = await diffRuns(a, b, dir: withImages, images: true);
     expect(
       {
         for (final e in imaged.entries)
@@ -259,16 +259,16 @@ void main() {
     expect(diff.hasChanges, isTrue);
   });
 
-  test('a PNG named in the manifest but missing on disk is no image', () {
+  test('a PNG named in the manifest but missing on disk is no image', () async {
     final a = run('a', [ok('x')], {'x.png': png(2, 2)});
     final b = run('b', [ok('x')], {});
-    final entry = diffRuns(a, b).entries.single;
+    final entry = (await diffRuns(a, b)).entries.single;
     expect(entry.status, DiffStatus.changed);
     expect(entry.diffRatio, isNull);
   });
 
   test('a composite for every entry with something to show, one side or '
-      'both', () {
+      'both', () async {
     final a = run(
       'a',
       [ok('changed'), ok('removed'), ok('same')],
@@ -288,7 +288,7 @@ void main() {
       },
     );
     final dir = tempDir();
-    final diff = diffRuns(
+    final diff = await diffRuns(
       a,
       b,
       dir: dir,
@@ -345,7 +345,7 @@ void main() {
   });
 
   test('a sheet takes the title drawn for its own size, and none when '
-      'there is none for it', () {
+      'there is none for it', () async {
     final a = run('a', [ok('x')], {'x.png': png(2, 2)});
     final b = run(
       'b',
@@ -355,9 +355,9 @@ void main() {
       },
     );
     final layout = CompositeLayout((2, 2));
-    int height(Map<(int, int), img.Image> titles) {
+    Future<int> height(Map<(int, int), img.Image> titles) async {
       final dir = tempDir();
-      diffRuns(
+      await diffRuns(
         a,
         b,
         dir: dir,
@@ -371,10 +371,13 @@ void main() {
 
     final title = img.Image(width: 38, height: 20, numChannels: 4);
     expect(layout.title, (38, img.arial24.base));
-    expect(height({layout.title: title}), layout.height + layout.gutter + 20);
+    expect(
+      await height({layout.title: title}),
+      layout.height + layout.gutter + 20,
+    );
     // A title drawn for sheets of another size is not this sheet's.
-    expect(height({(100, img.arial24.base): title}), layout.height);
-    expect(height(const {}), layout.height);
+    expect(await height({(100, img.arial24.base): title}), layout.height);
+    expect(await height(const {}), layout.height);
   });
 
   test('bytes that are not a PNG have no header size', () {
@@ -392,13 +395,13 @@ void main() {
     );
   });
 
-  test('one differing pixel is a change', () {
+  test('one differing pixel is a change', () async {
     final pixel = img.Image(width: 100, height: 100, numChannels: 4);
     img.fill(pixel, color: img.ColorRgba8(0, 0, 0, 255));
     pixel.setPixelRgba(5, 5, 255, 0, 0, 255);
     final a = run('a', [ok('x')], {'x.png': png(100, 100)});
     final b = run('b', [ok('x')], {'x.png': img.encodePng(pixel)});
-    final diff = diffRuns(a, b);
+    final diff = await diffRuns(a, b);
     expect(diff.entries.single.status, DiffStatus.changed);
     expect(diff.entries.single.diffRatio, 0.0001);
   });

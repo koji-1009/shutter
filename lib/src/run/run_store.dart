@@ -10,6 +10,7 @@ import '../project/project.dart';
 import '../shutter_exception.dart';
 import 'manifest.dart';
 import 'shot_run.dart';
+import 'timestamp_id.dart';
 
 /// The outcome of [prune]: absolute paths of the run directories, oldest
 /// first.
@@ -76,11 +77,7 @@ PruneResult pruneRuns(Project project, int keep) {
   final ids = _runIds(project);
   final cut = ids.length > keep ? ids.length - keep : 0;
   final removed = [for (final id in ids.take(cut)) p.join(project.runsDir, id)];
-  for (final dir in removed) {
-    Directory(dir).deleteSync(recursive: true);
-    final claim = File(p.join(project.runsDir, '.${p.basename(dir)}'));
-    if (claim.existsSync()) claim.deleteSync();
-  }
+  removed.forEach(deleteTimestampDir);
   return PruneResult(
     removed: removed,
     kept: [for (final id in ids.skip(cut)) p.join(project.runsDir, id)],

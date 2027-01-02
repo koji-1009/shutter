@@ -8,6 +8,7 @@ import 'package:shutter/src/cli/runner.dart';
 import 'package:shutter/src/cli/text_command.dart';
 import 'package:shutter/src/context.dart';
 import 'package:shutter/src/engine/flutter_test_engine.dart';
+import 'package:shutter/src/interrupted.dart';
 import 'package:shutter/src/project/flutter_sdk.dart';
 import 'package:test/test.dart';
 
@@ -255,5 +256,18 @@ void main() {
     expect(context.clock().isUtc, isFalse);
     expect(context.environment, Platform.environment);
     expect(context.engineFactory(FlutterSdk('/sdk')), isA<FlutterTestEngine>());
+  });
+
+  test('the default engine downloads fonts until a signal', () async {
+    final context = ShutterContext(
+      signals: [Stream.value(ProcessSignal.sigterm)],
+    );
+    final engine =
+        context.engineFactory(FlutterSdk('/sdk')) as FlutterTestEngine;
+    await expectLater(
+      // Nothing listens there, so no request leaves the machine.
+      engine.fetchFont!(Uri.parse('http://127.0.0.1:1/')),
+      throwsA(isA<Interrupted>()),
+    );
   });
 }

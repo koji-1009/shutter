@@ -1,10 +1,32 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+import 'package:shutter/src/context.dart';
+import 'package:shutter/src/engine/engine.dart';
 import 'package:shutter/src/entry_point.dart';
+import 'package:shutter/src/interrupted.dart';
+import 'package:shutter/src/run/shot_run.dart';
 import 'package:shutter/src/version.dart';
 import 'package:test/test.dart';
 
 import 'helpers.dart';
+
+/// An engine whose `flutter test` a signal stopped.
+class _InterruptedEngine implements Engine {
+  @override
+  Future<List<ShotResult>> capture(CaptureRequest request) async =>
+      throw const Interrupted(ProcessSignal.sigterm);
+}
+
+/// An engine that finishes, a signal having arrived between the processes
+/// it ran.
+class _FinishingEngine implements Engine {
+  @override
+  Future<List<ShotResult>> capture(CaptureRequest request) async {
+    await pumpEventQueue();
+    return const [];
+  }
+}
 
 void main() {
   tearDown(() => exitCode = 0);
@@ -45,6 +67,35 @@ void main() {
     );
     expect(exitCode, 70);
     expect(result.stderr, startsWith('Unhandled error: Bad state: x'));
+  });
+
+  test('a shot a signal stopped exits as the signal does, and leaves no '
+      'run', () async {
+    for (final (engine, signals) in [
+      (_InterruptedEngine(), const <Stream<ProcessSignal>>[]),
+      (_FinishingEngine(), [Stream.value(ProcessSignal.sigterm)]),
+    ]) {
+      final root = createProject();
+      final result = await runCli(
+        ['shot', '--widget', 'A()'],
+        ShutterContext(
+          workingDirectory: root,
+          environment: {'FLUTTER_ROOT': createSdk()},
+          engineFactory: (_) => engine,
+          signals: signals,
+        ),
+      );
+      expect(
+        (result.exitCode, result.stdout, result.stderr),
+        (143, '', ''),
+        reason: '$engine',
+      );
+      expect(
+        Directory(p.join(root, '.dart_tool', 'shutter', 'runs')).listSync(),
+        isEmpty,
+        reason: '$engine',
+      );
+    }
   });
 
   test('a closed pipe is not an error; the exit code stands', () async {

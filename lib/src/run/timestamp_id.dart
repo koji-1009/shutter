@@ -29,3 +29,11 @@ String createTimestampDir(String parent, DateTime now) {
     return path;
   }
 }
+
+/// Deletes [path], a directory [createTimestampDir] created, with the
+/// hidden file that claimed its name.
+void deleteTimestampDir(String path) {
+  Directory(path).deleteSync(recursive: true);
+  final claim = File(p.join(p.dirname(path), '.${p.basename(path)}'));
+  if (claim.existsSync()) claim.deleteSync();
+}

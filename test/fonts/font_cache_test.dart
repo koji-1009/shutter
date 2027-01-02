@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/fonts/font_cache.dart';
 import 'package:shutter/src/fonts/google_fonts.dart';
+import 'package:shutter/src/interrupted.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -84,5 +85,23 @@ void main() {
       () => fetchUrl(Uri.parse('$base/missing')),
       throwsA(isA<HttpException>()),
     );
+  });
+
+  test('a signal ends a download, and is no failed download', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final signal = Completer<ProcessSignal>();
+    // Never answered.
+    server.listen((_) => signal.complete(ProcessSignal.sigterm));
+    final dir = tempDir();
+    final cache = FontCache(
+      dir,
+      fetch: (_) => fetchUrl(
+        Uri.parse('http://${server.address.host}:${server.port}'),
+        signals: [Stream.fromFuture(signal.future)],
+      ),
+    );
+    await expectLater(cache.add(describe(bytes)), throwsA(isA<Interrupted>()));
+    expect(Directory(dir).listSync(), isEmpty);
   });
 }

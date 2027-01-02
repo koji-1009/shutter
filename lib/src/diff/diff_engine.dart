@@ -21,7 +21,10 @@ final _absent = Rgba(0, 0, Uint8List(0));
 /// after panels of every entry that has something to show, under the title
 /// [titles] holds for its sheet (see [CompositeLayout.title]); [warnings]
 /// say why a title is missing from, or does not fit, some sheets.
-ShotDiff diffRuns(
+///
+/// [onEntry] is called before each entry, with the event loop given a turn
+/// first, so that it can throw to end the comparison.
+Future<ShotDiff> diffRuns(
   ShotRun before,
   ShotRun after, {
   String? dir,
@@ -29,17 +32,20 @@ ShotDiff diffRuns(
   CompositeDirection? composite,
   Map<(int, int), img.Image> titles = const {},
   List<String> warnings = const [],
-}) {
+  void Function()? onEntry,
+}) async {
   final output = _Output(
     dir: dir,
     images: images,
     composite: composite,
     titles: titles,
   );
-  final entries = [
-    for (final (id, a, b) in _pairs(before, after))
-      _entry(id, _Side(a, _read(a)), _Side(b, _read(b)), output),
-  ];
+  final entries = <ShotDiffEntry>[];
+  for (final (id, a, b) in _pairs(before, after)) {
+    await Future<void>.delayed(Duration.zero);
+    onEntry?.call();
+    entries.add(_entry(id, _Side(a, _read(a)), _Side(b, _read(b)), output));
+  }
   entries.sort((a, b) {
     final byStatus = a.status.index.compareTo(b.status.index);
     if (byStatus != 0) return byStatus;

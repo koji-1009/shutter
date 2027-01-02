@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* `shutter shot`, `semantics`, or `diff` ended by Ctrl+C or `SIGTERM` left its generated test and its unfinished run or diff directory behind, and a `SIGTERM` left `flutter test` running. The command now stops `flutter test`, removes what it had not finished, and exits 130 for `SIGINT` or 143 for `SIGTERM`.
+
 ## 1.6.0
 
 The Dart library declares what a run is shot with, and what it returns, once; the commands do not change.

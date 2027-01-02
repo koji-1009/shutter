@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../interrupted.dart';
 import 'google_fonts.dart';
 
 /// Downloads [url] and returns its bytes.
@@ -43,6 +44,8 @@ class FontCache {
     final Uint8List bytes;
     try {
       bytes = await _fetch(font.url);
+    } on Interrupted {
+      rethrow;
     } on Exception catch (e) {
       return 'download failed ($e)';
     }
@@ -60,18 +63,24 @@ class FontCache {
   }
 }
 
-/// Default [FontFetcher]: a plain HTTP GET that fails on non-200.
-Future<Uint8List> fetchUrl(Uri url) async {
+/// Default [FontFetcher]: a plain HTTP GET that fails on non-200. Each of
+/// [signals] drops the connection, and throws [Interrupted].
+Future<Uint8List> fetchUrl(
+  Uri url, {
+  List<Stream<ProcessSignal>> signals = const [],
+}) {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-  try {
-    final response = await (await client.getUrl(url)).close();
-    final builder = BytesBuilder(copy: false);
-    await response.forEach(builder.add);
-    if (response.statusCode != HttpStatus.ok) {
-      throw HttpException('HTTP ${response.statusCode}', uri: url);
+  return interruptible(signals, () async {
+    try {
+      final response = await (await client.getUrl(url)).close();
+      final builder = BytesBuilder(copy: false);
+      await response.forEach(builder.add);
+      if (response.statusCode != HttpStatus.ok) {
+        throw HttpException('HTTP ${response.statusCode}', uri: url);
+      }
+      return builder.takeBytes();
+    } finally {
+      client.close();
     }
-    return builder.takeBytes();
-  } finally {
-    client.close();
-  }
+  }, stop: (_) => client.close(force: true));
 }

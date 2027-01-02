@@ -14,6 +14,7 @@ import '../diff/diff_engine.dart';
 import '../diff/run_diff.dart';
 import '../engine/engine.dart';
 import '../engine/widget_shot.dart';
+import '../interrupted.dart';
 import '../project/project.dart';
 import '../run/run_store.dart';
 import '../run/setup.dart';
@@ -44,27 +45,38 @@ Future<ShotDiff> compare(
   final dir = images || composite != null
       ? createTimestampDir(project.diffsDir, context.clock())
       : null;
-  final (titles, warnings) = switch (composite) {
-    DiffComposite(:final direction, title: final title?) => await _titles(
-      context,
-      project,
-      beforeRun,
-      afterRun,
-      title,
-      direction: direction,
-      dir: dir!,
-    ),
-    _ => (const <(int, int), img.Image>{}, const <String>[]),
-  };
-  return diffRuns(
-    beforeRun,
-    afterRun,
-    dir: dir,
-    images: images,
-    composite: composite?.direction,
-    titles: titles,
-    warnings: warnings,
-  );
+  ProcessSignal? received;
+  try {
+    return await interruptible(context.signals, () async {
+      final (titles, warnings) = switch (composite) {
+        DiffComposite(:final direction, title: final title?) => await _titles(
+          context,
+          project,
+          beforeRun,
+          afterRun,
+          title,
+          direction: direction,
+          dir: dir!,
+        ),
+        _ => (const <(int, int), img.Image>{}, const <String>[]),
+      };
+      return await diffRuns(
+        beforeRun,
+        afterRun,
+        dir: dir,
+        images: images,
+        composite: composite?.direction,
+        titles: titles,
+        warnings: warnings,
+        onEntry: () {
+          if (received case final signal?) throw Interrupted(signal);
+        },
+      );
+    }, stop: (signal) => received = signal);
+  } on Interrupted {
+    if (dir != null) deleteTimestampDir(dir);
+    rethrow;
+  }
 }
 
 /// Renders [text] once for every size of sheet the diff of [before] and

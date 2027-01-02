@@ -1,4 +1,5 @@
 import 'package:args/command_runner.dart';
+import 'package:io/io.dart' show ExitCode;
 
 import '../api/compare.dart';
 import '../api/diff_types.dart';
@@ -86,6 +87,6 @@ class DiffCommand(final ShutterContext context) extends Command<int> {
     );
     diff.warnings.forEach(ShutterIO.stderrSink.writeln);
     reportDiff(diff, ShutterIO.stdoutSink);
-    return diff.hasChanges ? 1 : 0;
+    return diff.hasChanges ? 1 : ExitCode.success.code;
   }
 }

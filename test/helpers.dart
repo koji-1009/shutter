@@ -12,14 +12,14 @@ import 'package:shutter/src/project/project.dart';
 import 'package:shutter/src/run/manifest.dart';
 import 'package:shutter/src/run/setup.dart';
 import 'package:shutter/src/run/shot_run.dart';
-import 'package:test/test.dart';
+import 'package:test_descriptor/test_descriptor.dart' as d;
 
-/// A temporary directory removed after the current test.
-String tempDir() {
-  final dir = Directory.systemTemp.createTempSync('shutter_test_');
-  addTearDown(() => dir.deleteSync(recursive: true));
-  return dir.resolveSymbolicLinksSync();
-}
+/// A new directory in the sandbox of the current test, which is removed
+/// after it.
+String tempDir() =>
+    Directory(d.sandbox)
+        .createTempSync('shutter_test_')
+        .resolveSymbolicLinksSync();
 
 /// Writes [files] (relative path → content) under [root].
 void writeFiles(String root, Map<String, String> files) {

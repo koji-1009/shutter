@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:io/io.dart' show ExitCode;
 import 'package:path/path.dart' as p;
 
 import '../context.dart';
@@ -79,6 +80,6 @@ class InitCommand(final ShutterContext context) extends Command<int> {
         ..writeAsStringSync(shellTemplate(project.dependencies));
       ShutterIO.stdoutSink.writeln('wrote    ${project.shown(path)}');
     }
-    return 0;
+    return ExitCode.success.code;
   }
 }

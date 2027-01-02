@@ -74,9 +74,11 @@ void main() {
         'nothing behind, and exits $code', () async {
       final root = tempDir();
       writeFiles(root, {
-        // Exits 0 when stopped, as Flutter does.
+        // Exits 0 when stopped, as Flutter does, and leaves a process that
+        // holds its output open.
         'sdk/bin/flutter': r'''
 #!/bin/sh
+sleep 20 &
 trap 'echo yes > stopped; exit 0' INT TERM
 echo yes > started
 i=0
@@ -118,8 +120,10 @@ dev_dependencies:
       while (!started.existsSync()) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
+      final stopping = Stopwatch()..start();
       process.signal(signal);
       final exitCode = await process.exitCode;
+      expect(stopping.elapsed, lessThan(const Duration(seconds: 10)));
 
       List<String> left(String dir) => [
         if (Directory(dir).existsSync())

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 * `shutter shot`, `semantics`, or `diff` ended by Ctrl+C or `SIGTERM` left its generated test and its unfinished run or diff directory behind, and a `SIGTERM` left `flutter test` running. The command now stops `flutter test`, removes what it had not finished, and exits 130 for `SIGINT` or 143 for `SIGTERM`.
 * An internal error (exit 70) prints its stack trace only with the new `--verbose` (`-v`).

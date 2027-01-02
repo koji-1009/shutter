@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:cli_util/cli_util.dart' as cli_util;
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/cli/io_sinks.dart';
@@ -121,7 +120,7 @@ abstract class MultiPreview {
 };
 
 /// The Dart SDK running the tests.
-final String dartSdk = cli_util.sdkPath!;
+final String dartSdk = p.dirname(p.dirname(Platform.resolvedExecutable));
 
 /// A directory shaped like a Flutter SDK: version file, font cache, and
 /// `bin/cache/dart-sdk` linking to the Dart SDK running the tests.

@@ -1,12 +1,11 @@
 import 'dart:io';
 
-import 'package:cli_util/cli_util.dart' as cli_util;
 import 'package:shutter/src/interrupted.dart';
 import 'package:shutter/src/project/process_runner.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final dart = cli_util.dartExecutable!;
+  final dart = Platform.resolvedExecutable;
 
   test(
     'runProcess runs an executable, handing over stdout line by line',

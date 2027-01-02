@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cli_util/cli_util.dart' as cli_util;
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/project/project.dart';
 import 'package:shutter/src/run/shot_run.dart';
@@ -12,7 +11,7 @@ import 'package:test_process/test_process.dart';
 
 import 'helpers.dart';
 
-final _dart = cli_util.dartExecutable!;
+final _dart = Platform.resolvedExecutable;
 final _script = p.absolute('bin', 'shutter.dart');
 
 /// `bin/shutter.dart` in a process of its own: what the in-memory tests

@@ -27,12 +27,21 @@ Future<void> runApp(List<String> arguments) async {
         ShutterContext(signals: terminationSignals()),
       );
     },
-    (error, stack) => handleUncaughtZoneError(
-      error,
-      stack,
-      verbose: arguments.contains('-v') || arguments.contains('--verbose'),
-    ),
+    (error, stack) =>
+        handleUncaughtZoneError(error, stack, verbose: isVerbose(arguments)),
   );
+}
+
+/// Whether [arguments] give `--verbose`, as the commands parse them.
+bool isVerbose(List<String> arguments) {
+  // Parsing reads nothing of the context, whose default working directory
+  // may be what failed.
+  final runner = buildCommandRunner(ShutterContext(workingDirectory: ''));
+  try {
+    return runner.parse(arguments).flag('verbose');
+  } on UsageException {
+    return false;
+  }
 }
 
 /// Runs one CLI invocation against [context] and returns its exit code,
@@ -63,14 +72,25 @@ void handleUncaughtZoneError(
   bool verbose = false,
 }) {
   if (_isBrokenPipe(error)) return;
+  exitCode = ExitCode.software.code;
   ShutterIO.stderrSink
     ..writeln('Unhandled error: $error')
     ..writeln(
       verbose
-          ? Trace.from(stack).terse
+          ? _terse(stack)
           : 'Run it again with --verbose for the stack trace.',
     );
-  exitCode = ExitCode.software.code;
+}
+
+/// [stack] without the frames of the Dart core libraries, or as it is when
+/// it cannot be formatted: that takes the working directory, which may be
+/// gone.
+String _terse(StackTrace stack) {
+  try {
+    return '${Trace.from(stack).terse}';
+  } on Object {
+    return '$stack';
+  }
 }
 
 /// `EPIPE`, as a write to stdout reports it.

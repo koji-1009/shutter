@@ -30,6 +30,19 @@ class _FinishingEngine implements Engine {
   }
 }
 
+/// A stack trace that fails to be read the first time, as formatting one
+/// does once the working directory is gone.
+class _UnformattableTrace implements StackTrace {
+  var _read = false;
+
+  @override
+  String toString() {
+    if (_read) return 'raw trace';
+    _read = true;
+    throw const FileSystemException('Getting current working directory failed');
+  }
+}
+
 void main() {
   tearDown(() => exitCode = 0);
 
@@ -83,12 +96,39 @@ void main() {
     expect(verbose.stderr, isNot(contains('--verbose')));
   });
 
+  test('a stack trace that cannot be formatted is printed as it is', () async {
+    final result = await captureIO(
+      () => handleUncaughtZoneError(
+        StateError('x'),
+        _UnformattableTrace(),
+        verbose: true,
+      ),
+    );
+    expect(exitCode, 70);
+    expect(result.stderr, 'Unhandled error: Bad state: x\nraw trace\n');
+  });
+
+  test('--verbose is given as the command line parses it', () {
+    for (final (args, verbose) in [
+      (['agent'], false),
+      (['-v', 'agent'], true),
+      (['-vv', 'agent'], true),
+      (['agent', '--verbose'], true),
+      (['shot', '--widget', '-v'], false),
+      (['shot', '--', '-v'], false),
+      (['--nope', '-v'], false),
+    ]) {
+      expect(isVerbose(args), verbose, reason: '$args');
+    }
+  });
+
   test('an internal error exits 70, with its stack trace only given '
       '--verbose, before or after the command', () async {
     for (final (args, trace) in [
       (['agent'], false),
       (['-v', 'agent'], true),
       (['agent', '--verbose'], true),
+      (['-vv', 'agent'], true),
     ]) {
       exitCode = 0;
       final result = await captureIO(() async {

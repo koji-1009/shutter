@@ -10,6 +10,7 @@ import '../context.dart';
 import '../engine/engine.dart';
 import '../engine/progress.dart';
 import '../engine/widget_shot.dart';
+import '../interrupted.dart';
 import '../numbers.dart';
 import '../project/flutter_sdk.dart';
 import '../project/project.dart';
@@ -77,25 +78,36 @@ Future<ShotRun> shoot(
   );
   final runDir = createTimestampDir(project.runsDir, context.clock());
   final engine = context.engineFactory(sdk);
-  final shots = await engine.capture(
-    CaptureRequest(
-      project: project,
-      libraries: libraries,
-      runDir: runDir,
-      settleMs: settle.inMilliseconds,
-      widget: widget,
-      setup: recorded,
-      onProgress: onProgress,
-    ),
-  );
-  final run = ShotRun(
-    id: p.basename(runDir),
-    dir: runDir,
-    shots: [...shots]..sort(bySource),
-    setup: recorded,
-  );
-  writeRun(run);
-  return run;
+  try {
+    // The engine ends what it waits for at a signal; one that arrives in
+    // between must not end this process before the cleanup.
+    return await interruptible(context.signals, () async {
+      final shots = await engine.capture(
+        CaptureRequest(
+          project: project,
+          libraries: libraries,
+          runDir: runDir,
+          settleMs: settle.inMilliseconds,
+          widget: widget,
+          setup: recorded,
+          onProgress: onProgress,
+        ),
+      );
+      final run = ShotRun(
+        id: p.basename(runDir),
+        dir: runDir,
+        shots: [...shots]..sort(bySource),
+        setup: recorded,
+      );
+      writeRun(run);
+      return run;
+    }, stop: (_) {});
+  } on Interrupted {
+    // Without a manifest it is no run, and `prune` would leave it as one
+    // still being shot.
+    deleteTimestampDir(runDir);
+    rethrow;
+  }
 }
 
 /// [subject], [setup], and [settle] checked on their own, before

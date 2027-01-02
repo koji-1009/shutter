@@ -150,25 +150,29 @@ class FlutterTestEngine implements Engine {
     );
     final onProgress = request.onProgress;
     final testNames = <int, String>{};
-    final result = await _run(
-      sdk.executable(),
-      [
-        'test',
-        p.relative(testPath, from: project.root),
-        '--reporter',
-        'json',
-        if (File(project.packageConfigPath).existsSync()) '--no-pub',
-      ],
-      workingDirectory: project.root,
-      onStdoutLine: onProgress == null
-          ? null
-          : (line) {
-              if (finishedShot(line, testNames) case final id?) {
-                onProgress(ShotRendered(round, id));
-              }
-            },
-    );
-    Directory(p.dirname(testPath)).deleteSync(recursive: true);
+    final ProcessResult result;
+    try {
+      result = await _run(
+        sdk.executable(),
+        [
+          'test',
+          p.relative(testPath, from: project.root),
+          '--reporter',
+          'json',
+          if (File(project.packageConfigPath).existsSync()) '--no-pub',
+        ],
+        workingDirectory: project.root,
+        onStdoutLine: onProgress == null
+            ? null
+            : (line) {
+                if (finishedShot(line, testNames) case final id?) {
+                  onProgress(ShotRendered(round, id));
+                }
+              },
+      );
+    } finally {
+      Directory(p.dirname(testPath)).deleteSync(recursive: true);
+    }
     final results = _readResults(request.runDir);
     final failed =
         results.shots.isEmpty &&

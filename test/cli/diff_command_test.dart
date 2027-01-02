@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:shutter/src/context.dart';
 import 'package:shutter/src/project/project.dart';
 import 'package:shutter/src/run/shot_run.dart';
 import 'package:test/test.dart';
@@ -206,6 +207,21 @@ void main() {
       '20260918T101530Z',
     );
     expect(File(p.join(diffDir, 'a.0-composite.png')).existsSync(), isTrue);
+  });
+
+  test('a signal while the images are written leaves none', () async {
+    final result = await runCli(
+      ['diff', 'r1', 'r2', '--images'],
+      ShutterContext(
+        workingDirectory: root,
+        signals: [Stream.value(ProcessSignal.sigterm)],
+      ),
+    );
+    expect((result.exitCode, result.stdout), (143, ''));
+    expect(
+      Directory(p.join(root, '.dart_tool', 'shutter', 'diffs')).listSync(),
+      isEmpty,
+    );
   });
 
   test('runs with nothing to show need no title and no SDK', () async {

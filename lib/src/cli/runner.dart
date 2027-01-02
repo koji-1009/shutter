@@ -14,8 +14,7 @@ import 'prune_command.dart';
 import 'shot_command.dart';
 import 'text_command.dart';
 
-CommandRunner<int> buildCommandRunner([ShutterContext? context]) {
-  final ctx = context ?? ShutterContext();
+CommandRunner<int> buildCommandRunner(ShutterContext context) {
   return _ShutterRunner()
     ..argParser.addFlag(
       'version',
@@ -40,12 +39,12 @@ CommandRunner<int> buildCommandRunner([ShutterContext? context]) {
         part: 'section',
       ),
     )
-    ..addCommand(DoctorCommand(ctx))
-    ..addCommand(InitCommand(ctx))
-    ..addCommand(ShotCommand(ctx))
-    ..addCommand(ShotCommand(ctx, semantics: true))
-    ..addCommand(DiffCommand(ctx))
-    ..addCommand(PruneCommand(ctx));
+    ..addCommand(DoctorCommand(context))
+    ..addCommand(InitCommand(context))
+    ..addCommand(ShotCommand(context))
+    ..addCommand(ShotCommand(context, semantics: true))
+    ..addCommand(DiffCommand(context))
+    ..addCommand(PruneCommand(context));
 }
 
 class _ShutterRunner extends CommandRunner<int> {

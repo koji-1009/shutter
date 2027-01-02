@@ -6,6 +6,7 @@ import 'package:args/command_runner.dart';
 import 'cli/io_sinks.dart';
 import 'cli/runner.dart';
 import 'context.dart';
+import 'interrupted.dart';
 import 'shutter_exception.dart';
 
 /// Process entrypoint. Wraps the [CommandRunner] in a guarded zone so
@@ -14,19 +15,20 @@ import 'shutter_exception.dart';
 ///
 /// - [ShutterException]         → its own code (`78 EX_CONFIG` by default)
 /// - `UsageException` (bad CLI) → `64 EX_USAGE`
+/// - [Interrupted]              → 128 + the signal's number
 /// - any other uncaught error   → `70 EX_SOFTWARE`
 Future<void> runApp(List<String> arguments) async {
   await runZonedGuarded(() async {
-    exitCode = await runShutter(arguments);
+    exitCode = await runShutter(
+      arguments,
+      ShutterContext(signals: terminationSignals()),
+    );
   }, handleUncaughtZoneError);
 }
 
 /// Runs one CLI invocation against [context] and returns its exit code,
 /// printing expected failures to stderr.
-Future<int> runShutter(
-  List<String> arguments, [
-  ShutterContext? context,
-]) async {
+Future<int> runShutter(List<String> arguments, ShutterContext context) async {
   try {
     return await buildCommandRunner(context).run(arguments) ?? 0;
   } on ShutterException catch (e) {
@@ -35,6 +37,8 @@ Future<int> runShutter(
   } on UsageException catch (e) {
     ShutterIO.stderrSink.writeln(e.toString());
     return 64;
+  } on Interrupted catch (e) {
+    return e.exitCode;
   }
 }
 

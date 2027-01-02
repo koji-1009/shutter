@@ -463,6 +463,7 @@ entries:
 | `doctor`    | no failed check | a failed check | —                |
 
 Other failures follow sysexits: 64 usage, 66 missing run or file, 69 no Flutter SDK, 70 internal error, 78 project not usable.
+An internal error prints its stack trace with `--verbose` (`-v`), before or after the command.
 `shot`, `semantics`, or `diff` stopped by a signal stops `flutter test` with it, leaves no unfinished run or diff directory, and exits 130 for `SIGINT` (Ctrl+C) or 143 for `SIGTERM`.
 
 ## Commands

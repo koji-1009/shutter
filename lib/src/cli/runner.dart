@@ -22,6 +22,12 @@ CommandRunner<int> buildCommandRunner(ShutterContext context) {
       negatable: false,
       help: 'Print the shutter version and exit.',
     )
+    ..argParser.addFlag(
+      'verbose',
+      abbr: 'v',
+      negatable: false,
+      help: 'Print the stack trace of an internal error.',
+    )
     ..addCommand(
       TextCommand(
         name: 'agent',

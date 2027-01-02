@@ -35,7 +35,11 @@ Future<T> interruptible<T>(
       }),
   ];
   try {
-    final value = await body();
+    // A signal sent during the body's last synchronous work is delivered
+    // only once the event loop gets a turn.
+    final value = await body().whenComplete(
+      () => Future<void>.delayed(Duration.zero),
+    );
     if (received == null) return value;
   } on Object {
     if (received == null) rethrow;

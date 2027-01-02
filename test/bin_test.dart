@@ -72,11 +72,13 @@ void main() {
   ]) {
     test('$signal to `${args.join(' ')}` stops flutter test too, leaves '
         'nothing behind, and exits $code', () async {
-      // Exits 0 when stopped, as Flutter does.
+      // Exits 0 when stopped, as Flutter does, and leaves a process that
+      // holds its output open.
       await d.dir('sdk', [
         d.dir('bin', [
           d.file('flutter', r'''
 #!/bin/sh
+sleep 20 &
 trap 'echo yes > stopped; exit 0' INT TERM
 echo yes > started
 i=0
@@ -121,8 +123,10 @@ dev_dependencies:
       while (!started.existsSync()) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
+      final stopping = Stopwatch()..start();
       process.signal(signal);
       final exitCode = await process.exitCode;
+      expect(stopping.elapsed, lessThan(const Duration(seconds: 10)));
 
       List<String> left(String dir) => [
         if (Directory(dir).existsSync())

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -28,7 +29,8 @@ ProcessRunner forwarding(List<Stream<ProcessSignal>> signals) =>
 ///
 /// Each of [signals] stops the process, which would otherwise outlive
 /// this one; once it has exited, whatever its exit code, throws
-/// [Interrupted].
+/// [Interrupted], without waiting for processes it started that still
+/// hold its output open.
 Future<ProcessResult> runProcess(
   String executable,
   List<String> arguments, {
@@ -39,6 +41,7 @@ Future<ProcessResult> runProcess(
   Process? running;
   // Sent before the process had started.
   ProcessSignal? early;
+  final stopped = Completer<void>();
   return interruptible(
     signals,
     () async {
@@ -49,9 +52,13 @@ Future<ProcessResult> runProcess(
         runInShell: Platform.isWindows,
       );
       if (early case final signal?) stopProcess(process, signal);
-      final stderr = process.stderr.transform(systemEncoding.decoder).join();
+      final end = stopped.future.then((_) => process.exitCode);
+      final stderr = _until(
+        end,
+        process.stderr,
+      ).transform(systemEncoding.decoder).join();
       final stdout = StringBuffer();
-      await process.stdout
+      await _until(end, process.stdout)
           .transform(systemEncoding.decoder)
           .transform(const LineSplitter())
           .forEach((line) {
@@ -66,6 +73,7 @@ Future<ProcessResult> runProcess(
       );
     },
     stop: (signal) {
+      if (!stopped.isCompleted) stopped.complete();
       if (running case final process?) {
         stopProcess(process, signal);
       } else {
@@ -73,6 +81,24 @@ Future<ProcessResult> runProcess(
       }
     },
   );
+}
+
+/// [source], closed when [end] completes if it has not ended by then.
+Stream<List<int>> _until(Future<void> end, Stream<List<int>> source) {
+  final controller = StreamController<List<int>>();
+  final subscription = source.listen(
+    controller.add,
+    onError: controller.addError,
+    onDone: controller.close,
+  );
+  controller.onCancel = subscription.cancel;
+  unawaited(
+    end.then((_) async {
+      await subscription.cancel();
+      await controller.close();
+    }),
+  );
+  return controller.stream;
 }
 
 /// Passes [signal] on to [process].

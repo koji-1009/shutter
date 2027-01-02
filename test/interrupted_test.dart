@@ -54,5 +54,21 @@ void main() {
         expect(signals.hasListener, isFalse);
       }
     });
+
+    test("a signal sent during the body's last synchronous work "
+        'counts', () async {
+      for (final fails in [false, true]) {
+        await expectLater(
+          run(() async {
+            Process.killPid(pid, ProcessSignal.sigusr1);
+            sleep(const Duration(milliseconds: 50));
+            if (fails) throw const FormatException('x');
+            return 1;
+          }, [ProcessSignal.sigusr1.watch()]),
+          throwsA(isA<Interrupted>()),
+          reason: 'fails: $fails',
+        );
+      }
+    }, testOn: '!windows');
   });
 }

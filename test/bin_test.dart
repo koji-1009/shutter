@@ -1,15 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cli_util/cli_util.dart' as cli_util;
 import 'package:path/path.dart' as p;
 import 'package:shutter/src/project/project.dart';
 import 'package:shutter/src/run/shot_run.dart';
 import 'package:shutter/src/version.dart';
 import 'package:test/test.dart';
+import 'package:test_descriptor/test_descriptor.dart' as d;
 import 'package:test_process/test_process.dart';
 
 import 'helpers.dart';
 
+final _dart = cli_util.dartExecutable!;
 final _script = p.absolute('bin', 'shutter.dart');
 
 /// `bin/shutter.dart` in a process of its own: what the in-memory tests
@@ -20,7 +23,7 @@ Future<TestProcess> shutter(
   String? workingDirectory,
   Map<String, String>? environment,
 }) => TestProcess.start(
-  Platform.resolvedExecutable,
+  _dart,
   [_script, ...args],
   workingDirectory: workingDirectory,
   environment: environment,
@@ -51,10 +54,7 @@ void main() {
   });
 
   test('a reader that closes the pipe early leaves no error', () async {
-    final process = await Process.start(Platform.resolvedExecutable, [
-      _script,
-      'manual',
-    ]);
+    final process = await Process.start(_dart, [_script, 'manual']);
     // Closed before the output is written, as `| grep -q` or `| head`
     // close it once they have read enough.
     await process.stdout.listen(null).cancel();
@@ -72,26 +72,29 @@ void main() {
   ]) {
     test('$signal to `${args.join(' ')}` stops flutter test too, leaves '
         'nothing behind, and exits $code', () async {
-      final root = tempDir();
-      writeFiles(root, {
-        // Exits 0 when stopped, as Flutter does.
-        'sdk/bin/flutter': r'''
+      // Exits 0 when stopped, as Flutter does.
+      await d.dir('sdk', [
+        d.dir('bin', [
+          d.file('flutter', r'''
 #!/bin/sh
 trap 'echo yes > stopped; exit 0' INT TERM
 echo yes > started
 i=0
 while [ $i -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
-''',
-        'app/pubspec.yaml': '''
+'''),
+        ]),
+      ]).create();
+      Process.runSync('chmod', ['+x', d.path('sdk/bin/flutter')]);
+      await d.dir('app', [
+        d.file('pubspec.yaml', '''
 name: app
 publish_to: none
 dev_dependencies:
   flutter_test:
     sdk: flutter
-''',
-      });
-      Process.runSync('chmod', ['+x', p.join(root, 'sdk/bin/flutter')]);
-      final project = Project.load(p.join(root, 'app'));
+'''),
+      ]).create();
+      final project = Project.load(d.path('app'));
       for (final (id, color) in [('r1', 0), ('r2', 255)]) {
         final run = addRun(
           project,
@@ -111,10 +114,10 @@ dev_dependencies:
 
       final process = await shutter(
         args,
-        workingDirectory: project.root,
-        environment: {'FLUTTER_ROOT': p.join(root, 'sdk')},
+        workingDirectory: d.path('app'),
+        environment: {'FLUTTER_ROOT': d.path('sdk')},
       );
-      final started = File(p.join(project.root, 'started'));
+      final started = File(d.path('app/started'));
       while (!started.existsSync()) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
@@ -129,7 +132,7 @@ dev_dependencies:
       expect(
         {
           'exit code': exitCode,
-          'flutter stopped': File(p.join(project.root, 'stopped')).existsSync(),
+          'flutter stopped': File(d.path('app/stopped')).existsSync(),
           'tests': left(project.testDir),
           'runs': left(project.runsDir),
           'diffs': left(project.diffsDir),
